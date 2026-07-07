@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一件與好友鬧翻的小事 — 漫畫排版 V3</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=ZCOOL+KuaiLe&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1a;
+    font-family: 'Noto Sans TC', sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  /* === 漫畫頁面 === */
+  .manga-page {
+    width: 820px;
+    background: #fdfcf5;
+    border: 2px solid #000;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    padding: 0;
+    position: relative;
+    /* 右到左閱讀方向 */
+    direction: rtl;
+    overflow: hidden;
+  }
+
+  /* === 標題區 === */
+  .manga-header {
+    background: #000;
+    color: #fff;
+    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    direction: ltr;
+  }
+  .manga-header .title {
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+  .manga-header .author {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+  .manga-header .badge {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 10px;
+  }
+
+  /* === 漫畫格系統 === */
+  .manga-body {
+    padding: 12px;
+    direction: rtl;
+  }
+
+  .panel {
+    position: relative;
+    background: #fff;
+    overflow: hidden;
+    /* 粗黑邊框 — 鳥山明風格 */
+    border: 3px solid #000;
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+  }
+
+  .panel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* === 速度線/集中線效果 === */
+  .speed-lines {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: 5;
+    overflow: hidden;
+  }
+  .speed-lines::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 300%; height: 300%;
+    transform: translate(-50%, -50%);
+    background: repeating-conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 8deg,
+      rgba(0,0,0,0.15) 8deg,
+      rgba(0,0,0,0.15) 9deg
+    );
+    -webkit-mask: radial-gradient(circle, transparent 20%, #000 22%, #000 100%);
+    mask: radial-gradient(circle, transparent 20%, #000 22%, #000 100%);
+  }
+
+  /* === 網點效果（網紙） === */
+  .screentone {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    z-index: 3;
+    background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.2) 100%);
+  }
+
+  /* === 對白氣泡 === */
+  .bubble {
+    position: absolute;
+    background: #fff;
+    border: 2.5px solid #000;
+    border-radius: 20px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 15;
+    line-height: 1.5;
+    white-space: pre-line;
+    max-width: 50%;
+  }
+  .bubble::after {
+    content: '';
+    position: absolute;
+    width: 0; height: 0;
+    border: 8px solid transparent;
+  }
+  .bubble.tail-left::after {
+    bottom: -8px; left: 15px;
+    border-top-color: #000;
+    border-bottom: 0;
+  }
+  .bubble.tail-right::after {
+    bottom: -8px; right: 15px;
+    border-top-color: #000;
+    border-bottom: 0;
+  }
+  .bubble.tail-up::after {
+    top: -8px; left: 15px;
+    border-bottom-color: #000;
+    border-top: 0;
+  }
+  .bubble.thought {
+    border-style: dashed;
+    border-radius: 30px;
+  }
+  .bubble.apology {
+    background: #fff9e6;
+    border-color: #c0392b;
+  }
+  .bubble.screaming {
+    border: 3px solid #000;
+    border-radius: 5px;
+    background: #fff;
+    padding: 10px 16px;
+    font-size: 15px;
+    font-weight: 900;
+    text-align: center;
+    /* 鋸齒形氣泡 */
+    clip-path: polygon(
+      0% 15%, 5% 5%, 15% 0%, 30% 5%, 50% 0%, 70% 5%, 85% 0%, 95% 5%, 100% 15%,
+      100% 85%, 95% 95%, 85% 100%, 70% 95%, 50% 100%, 30% 95%, 15% 100%, 5% 95%, 0% 85%
+    );
+    border: none;
+    background: #fff;
+    padding: 12px 18px;
+    filter: drop-shadow(2px 2px 0 #000);
+  }
+
+  /* === 旁白框 === */
+  .narration {
+    position: absolute;
+    background: #fff;
+    border: 2.5px solid #000;
+    padding: 6px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    z-index: 15;
+    max-width: 55%;
+    font-weight: 500;
+    white-space: pre-line;
+    /* 鳥山明式旁白 — 直角框 */
+    border-radius: 0;
+  }
+  .narration.vertical {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    padding: 10px 8px;
+    max-height: 70%;
+  }
+
+  /* === 音效字（SFX） === */
+  .sfx {
+    position: absolute;
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-weight: 900;
+    z-index: 20;
+    color: #000;
+    text-shadow:
+      3px 3px 0 #fff,
+      -2px -2px 0 #fff,
+      2px -2px 0 #fff,
+      -2px 2px 0 #fff,
+      4px 4px 0 rgba(0,0,0,0.3);
+    pointer-events: none;
+  }
+  .sfx-bam {
+    font-size: 42px;
+    transform: rotate(-15deg);
+    color: #e74c3c;
+    text-shadow:
+      3px 3px 0 #000,
+      -2px -2px 0 #000,
+      2px -2px 0 #000,
+      -2px 2px 0 #000,
+      5px 5px 0 rgba(0,0,0,0.2);
+  }
+  .sfx-clash {
+    font-size: 32px;
+    transform: rotate(-8deg);
+    color: #e74c3c;
+    text-shadow:
+      2px 2px 0 #000,
+      -1px -1px 0 #000,
+      1px -1px 0 #000,
+      -1px 1px 0 #000,
+      4px 4px 0 rgba(0,0,0,0.2);
+  }
+
+  /* === 漫畫符號（manpu） === */
+  .manpu {
+    position: absolute;
+    z-index: 18;
+    font-size: 24px;
+    pointer-events: none;
+  }
+  .manpu-anger {
+    /* 怒氣符號 */
+    font-size: 30px;
+    color: #e74c3c;
+    font-weight: 900;
+  }
+
+  /* === 格底說明 === */
+  .panel-caption {
+    background: #000;
+    color: #fff;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-style: italic;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    z-index: 15;
+    direction: ltr;
+  }
+
+  /* === 結尾頁 === */
+  .manga-footer {
+    background: #000;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+    direction: ltr;
+  }
+  .ending-quote {
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-size: 20px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .ending-author {
+    font-size: 13px;
+    opacity: 0.6;
+  }
+  .ending-credit {
+    margin-top: 12px;
+    font-size: 11px;
+    opacity: 0.4;
+  }
+
+  /* === 頁碼 === */
+  .page-number {
+    position: absolute;
+    bottom: 5px;
+    left: 15px;
+    font-size: 11px;
+    color: #999;
+    direction: ltr;
+    z-index: 5;
+  }
+
+  /* === 斜切格效果 === */
+  .panel.tilted-left {
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 4% 100%);
+  }
+  .panel.tilted-right {
+    clip-path: polygon(0 0, 100% 0, 96% 100%, 0 92%);
+  }
+  .panel.tilted-both {
+    clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%);
+  }
+
+  /* === 大格（splash panel） === */
+  .panel.splash {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  /* === 頁面邊緣出血 === */
+  .panel.bleed-top {
+    margin-top: -12px;
+    margin-left: -12px;
+    margin-right: -12px;
+    width: calc(100% + 24px);
+    border-left: none;
+    border-right: none;
+    border-top: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- ====== 漫畫頁面 ====== -->
+<div class="manga-page">
+
+  <!-- 標題欄 -->
+  <div class="manga-header">
+    <div>
+      <span class="title">一件與好友鬧翻的小事</span>
+      <span class="badge" style="margin-left:8px">AI漫畫</span>
+    </div>
+    <div class="author">5A 蔡雯雯</div>
+  </div>
+
+  <!-- 漫畫內容 -->
+  <div class="manga-body">
+
+    <!-- ===== 第1格：大格 — 廚房回憶（開場 splash） ===== -->
+    <div class="panel" style="width:100%; height:340px; margin-bottom:10px;">
+      <img src="comic-panels-v2/panel1_kitchen.jpg" alt="廚房紅豆沙回憶">
+      <!-- 旁白框 — 右上角，直書風格 -->
+      <div class="narration" style="top:15px; right:15px; background:rgba(255,255,255,0.95);">
+        媽媽煮的紅豆沙，<br>
+        讓我回憶起四年級…
+      </div>
+      <div class="panel-caption">— 回憶的起點 —</div>
+    </div>
+
+    <!-- ===== 第2格 + 第3格：上下排列，第2格細，第3格大 ===== -->
+    <div style="display:flex; gap:10px; margin-bottom:10px; direction:rtl;">
+
+      <!-- 第2格：細格 — 上學路上 -->
+      <div class="panel" style="width:38%; height:200px;">
+        <img src="comic-panels-v2/panel2_walking.jpg" alt="上學路上捧紅豆" style="object-position:center;">
+        <div class="narration" style="top:8px; right:8px; font-size:11px; background:rgba(255,255,255,0.9);">
+          那天，我帶了紅豆<br>
+          回校做實驗…
+        </div>
+      </div>
+
+      <!-- 第3格：大格 — 紅豆散落（衝擊畫面）+ 速度線 -->
+      <div class="panel" style="width:62%; height:200px; position:relative;">
+        <img src="comic-panels-v2/panel3_spill.jpg" alt="紅豆散落一地" style="object-position:center;">
+        <!-- 速度線背景 -->
+        <div class="speed-lines"></div>
+        <!-- 大音效字 — 跨越畫面 -->
+        <div class="sfx sfx-bam" style="top:20px; left:50%; transform:translateX(-50%) rotate(-15deg);">
+         啪!!
+        </div>
+        <div class="narration" style="bottom:8px; right:8px; background:rgba(255,255,255,0.9); font-size:11px;">
+          紅豆倒了一地！
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===== 第4格：超寬格 — 爭吵（全幅跨頁感） ===== -->
+    <div class="panel" style="width:100%; height:260px; margin-bottom:10px; position:relative;">
+      <img src="comic-panels-v2/panel4_argument.jpg" alt="兩人爭吵" style="object-position:center 20%;">
+      <!-- 爭吵音效 — 置中偏上 -->
+      <div class="sfx sfx-clash" style="top:10px; left:50%; transform:translateX(-50%) rotate(-8deg);">
+        爭吵!!
+      </div>
+      <!-- 對白氣泡 — 左邊（雯雯，怒吼形） -->
+      <div class="bubble screaming" style="bottom:15px; right:12%; max-width:25%;">
+        你是故意的！
+      </div>
+      <!-- 對白氣泡 — 右邊（小玲，防衛形） -->
+      <div class="bubble" style="bottom:15px; left:12%; max-width:28%; border-radius:20px;">
+        對不起，<br>我不是故意的！
+      </div>
+      <!-- 怒氣符號 -->
+      <div class="manpu manpu-anger" style="top:40%; right:30%;">💢</div>
+      <div class="manpu manpu-anger" style="top:40%; left:30%;">💢</div>
+      <div class="panel-caption">— 你一句，我一句 —</div>
+    </div>
+
+    <!-- ===== 第5格 + 第6格：左右並列，左小右大（結局衝擊） ===== -->
+    <div style="display:flex; gap:10px; direction:rtl;">
+
+      <!-- 第5格：中等格 — 道歉 -->
+      <div class="panel tilted-right" style="width:45%; height:220px; position:relative;">
+        <img src="comic-panels-v2/panel5_apology.jpg" alt="道歉" style="object-position:center;">
+        <div class="narration" style="top:8px; right:8px; font-size:11px; background:rgba(255,255,255,0.9);">
+          過了幾天，我鼓起<br>
+          勇氣向小玲道歉了…
+        </div>
+        <div class="bubble apology" style="bottom:12px; right:8px; font-size:11px; max-width:55%;">
+          小玲，對不起…<br>
+          我不應該那樣說你
+        </div>
+      </div>
+
+      <!-- 第6格：大格 — 和好（結尾 splash，傾斜效果） -->
+      <div class="panel tilted-left" style="width:55%; height:220px; position:relative;">
+        <img src="comic-panels-v2/panel6_reconciliation.jpg" alt="和好" style="object-position:center;">
+        <div class="narration" style="top:8px; right:8px; font-size:12px; background:rgba(255,255,255,0.9);">
+          最後，我們互相原諒了對方。
+        </div>
+        <!-- 結尾感悟 — 下方覆蓋 -->
+        <div style="position:absolute; bottom:0; right:0; left:0; background:linear-gradient(transparent, rgba(0,0,0,0.7)); padding:20px 12px 8px; direction:ltr; text-align:center;">
+          <span style="color:#fff; font-family:'ZCOOL KuaiLe',sans-serif; font-size:14px; text-shadow:1px 1px 2px #000;">
+            朋友之間，應該互相包容 ♥
+          </span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- 結尾頁 -->
+  <div class="manga-footer">
+    <div class="ending-quote">朋友之間應該互相包容 ✦</div>
+    <div class="ending-author">— 蔡雯雯 5A</div>
+    <div class="ending-credit">AI 漫畫創作 • Flux Kontext Pro • 漫畫排版 V3</div>
+  </div>
+
+  <div class="page-number">— 1 —</div>
+
+</div>
+
+</body>
+</html>
