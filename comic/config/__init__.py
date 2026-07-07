@@ -46,10 +46,13 @@ STYLE_LOCK = (
 
 
 def check_requirements() -> list[str]:
-    """Return list of missing requirements."""
+    """Return list of missing requirements based on selected provider."""
     missing = []
-    if not FLUXAPI_KEY:
-        missing.append("FLUXAPI_KEY")
     if not LLM_API_KEY:
         missing.append("LLM_API_KEY (or OPENAI_API_KEY)")
+    provider = os.environ.get("IMAGE_PROVIDER", IMAGE_PROVIDER)
+    if provider == "flux" and not FLUXAPI_KEY:
+        missing.append("FLUXAPI_KEY")
+    elif provider == "kie" and not os.environ.get("KIE_API_KEY", ""):
+        missing.append("KIE_API_KEY")
     return missing

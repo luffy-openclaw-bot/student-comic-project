@@ -113,31 +113,55 @@ class ComicPipeline:
         panel_images = {}  # panel_id → filepath
         credits_used = 0
 
-        if skip_generation or not FLUXAPI_KEY:
-            print("\n⏭️ Phase 2: 跳過圖片生成（無 API key 或 --skip-generation）")
-            # Text panels don't need images; crop panels reuse master images
-        else:
-            print(f"\n🎨 Phase 2: 生成 {storyboard.total_credits} 張圖片中...")
+        # Determine provider
+        import os as _os
+        provider = _os.environ.get("IMAGE_PROVIDER", "kie")
+
+        if skip_generation:
+            print("\n⏭️ Phase 2: 跳過圖片生成（--skip-generation）")
+        elif provider == "kie":
+            from comic.generate.kie_client import generate_zimage, download_image as kie_download
+            from comic.generate.kie_prompt_builder import build_zimage_prompt
+            print(f"\n🎨 Phase 2: KIE.AI Z-Image 生成 {storyboard.total_credits} 張圖片...")
             master_panels = get_master_panels(storyboard)
 
             for i, panel in enumerate(master_panels):
-                prompt = build_panel_prompt(panel, result.analysis)
-                print(f"  [{i+1}/{len(master_panels)}] P{panel.id}: {panel.size}...")
+                prompt = build_zimage_prompt(panel, analysis)
+                print(f"  [{i+1}/{len(master_panels)}] P{panel.id}: {panel.size} ({len(prompt)} chars)...")
+                try:
+                    image_url = generate_zimage(prompt, panel.aspect_ratio)
+                    filepath = str(panels_dir / f"panel_{panel.id}.jpg")
+                    kie_download(image_url, filepath)
+                    panel_images[panel.id] = filepath
+                    credits_used += 1
+                    print(f"  ✅ 已下載")
+                except Exception as e:
+                    print(f"  ❌ 失敗: {e}")
+                time.sleep(1)
 
+        elif provider == "flux" and FLUXAPI_KEY:
+            from comic.generate.flux_client import generate_image, download_image as flux_download
+            print(f"\n🎨 Phase 2: FluxAPI 生成 {storyboard.total_credits} 張圖片...")
+            master_panels = get_master_panels(storyboard)
+
+            for i, panel in enumerate(master_panels):
+                prompt = build_panel_prompt(panel, analysis)
+                print(f"  [{i+1}/{len(master_panels)}] P{panel.id}: {panel.size}...")
                 try:
                     image_url = generate_image(prompt, panel.aspect_ratio)
                     filepath = str(panels_dir / f"panel_{panel.id}.jpg")
-                    download_image(image_url, filepath)
+                    flux_download(image_url, filepath)
                     panel_images[panel.id] = filepath
                     credits_used += 1
-                    print(f"  ✅ 已下載 ({credits_used} credits used)")
+                    print(f"  ✅ 已下載 ({credits_used} credits)")
                 except Exception as e:
                     print(f"  ❌ 失敗: {e}")
-                    # Continue with other panels
+                time.sleep(1)
+        else:
+            print("\n⏭️ Phase 2: 跳過圖片生成（無 API key）")
 
-                time.sleep(1)  # rate limit
-
-            print(f"\n✅ 圖片生成完成: {len(panel_images)}/{len(master_panels)} 張成功 ({credits_used} credits)")
+        if credits_used > 0:
+            print(f"\n✅ 圖片生成完成: {len(panel_images)} 張成功 ({credits_used} credits)")
 
         # Phase 3: HTML layout
         print("\n📐 Phase 3: 排版組裝中...")

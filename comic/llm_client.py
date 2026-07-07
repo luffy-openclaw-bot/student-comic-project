@@ -70,10 +70,23 @@ def llm_json(
 
     # Try to extract JSON from text (handle extra text before/after JSON)
     text = text.strip()
-    # Find first { and last } — extract the JSON object
+    
+    # Method 1: Find balanced braces
     first_brace = text.find("{")
-    last_brace = text.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-        text = text[first_brace:last_brace + 1]
+    if first_brace != -1:
+        depth = 0
+        for i in range(first_brace, len(text)):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    text = text[first_brace:i+1]
+                    break
+        else:
+            # Unbalanced — fallback to first { to last }
+            last_brace = text.rfind("}")
+            if last_brace > first_brace:
+                text = text[first_brace:last_brace + 1]
 
     return json.loads(text)

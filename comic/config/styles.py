@@ -25,9 +25,10 @@ STYLES = {
             "Warm nostalgic color grading throughout."
         ),
         "compact": (
-            "Children's manga illustration, Ghibli-inspired, clean cel-shading, "
+            "Children's educational manga illustration, Ghibli-inspired, clean cel-shading, "
             "warm pastel colors, large expressive eyes, round faces, soft lighting, "
             "no text, single illustration, digital painting, warm nostalgic tone."
+"modern clothes style in Hong Kong"
         ),
     },
 
