@@ -11,7 +11,7 @@ OUTPUT_DIR = PROJECT_ROOT / "output"
 FLUXAPI_KEY = os.environ.get("FLUXAPI_KEY", "")
 LLM_API_KEY = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://ollama.com/v1")
-LLM_MODEL = os.environ.get("LLM_MODEL", "glm-5.2")
+LLM_MODEL = os.environ.get("LLM_MODEL", "glm-5.1")
 
 # === Flux API ===
 FLUXAPI_BASE = "https://api.fluxapi.ai/api/v1"

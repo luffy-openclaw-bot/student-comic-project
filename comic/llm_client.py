@@ -10,9 +10,13 @@ def llm_chat(
     messages: list[dict],
     model: str | None = None,
     temperature: float = 0.7,
-    max_tokens: int = 4000,
+    max_tokens: int = 8000,
 ) -> str:
-    """Call an OpenAI-compatible LLM API and return the text response."""
+    """Call an OpenAI-compatible LLM API and return the text response.
+    
+    Note: GLM-5.x reasoning models put output in 'reasoning' field first,
+    then 'content'. We need higher max_tokens for reasoning models.
+    """
     if not LLM_API_KEY:
         raise RuntimeError("LLM_API_KEY not set")
 
@@ -31,11 +35,16 @@ def llm_chat(
         f"{LLM_BASE_URL}/chat/completions",
         headers=headers,
         json=payload,
-        timeout=60,
+        timeout=300,
     )
     r.raise_for_status()
     data = r.json()
-    return data["choices"][0]["message"]["content"]
+    msg = data["choices"][0]["message"]
+    content = msg.get("content", "")
+    # Some reasoning models (GLM-5.x) put everything in 'reasoning' field
+    if not content and msg.get("reasoning"):
+        content = msg["reasoning"]
+    return content
 
 
 from typing import Any
@@ -45,9 +54,10 @@ def llm_json(
     messages: list[dict],
     model: str | None = None,
     temperature: float = 0.3,
+    max_tokens: int = 16000,
 ) -> dict[str, Any]:
     """Call LLM and parse JSON response. Handles code-fence wrapping."""
-    raw = llm_chat(messages, model=model, temperature=temperature)
+    raw = llm_chat(messages, model=model, temperature=temperature, max_tokens=max_tokens)
     # Strip markdown code fences if present
     text = raw.strip()
     if text.startswith("```"):
@@ -57,4 +67,13 @@ def llm_json(
         if lines and lines[-1].strip() == "```":
             lines = lines[:-1]  # skip closing fence
         text = "\n".join(lines)
+
+    # Try to extract JSON from text (handle extra text before/after JSON)
+    text = text.strip()
+    # Find first { and last } — extract the JSON object
+    first_brace = text.find("{")
+    last_brace = text.rfind("}")
+    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+        text = text[first_brace:last_brace + 1]
+
     return json.loads(text)
