@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一件與好友鬧翻的小事 — AI 漫畫創作</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=ZCOOL+KuaiLe&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #2c2c2c;
+    font-family: 'Noto Sans TC', sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  .comic-page {
+    width: 900px;
+    background: #fffef8;
+    border: 4px solid #1a1a1a;
+    border-radius: 8px;
+    padding: 35px 35px 25px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+  }
+
+  .comic-title {
+    text-align: center;
+    font-family: 'ZCOOL KuaiLe', 'Noto Sans TC', sans-serif;
+    font-size: 32px;
+    color: #c0392b;
+    margin-bottom: 5px;
+    letter-spacing: 3px;
+  }
+
+  .comic-author {
+    text-align: center;
+    font-size: 15px;
+    color: #888;
+    margin-bottom: 30px;
+  }
+
+  .comic-author .badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    padding: 2px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    margin-left: 8px;
+  }
+
+  .comic-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .panel {
+    border: 3px solid #1a1a1a;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    aspect-ratio: 1/1;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+  }
+
+  .panel.wide {
+    grid-column: span 2;
+    aspect-ratio: 2.3/1;
+  }
+
+  .panel-scene {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel-scene img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .narration-box {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: #fffef0;
+    border: 2.5px solid #1a1a1a;
+    padding: 8px 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    max-width: 65%;
+    border-radius: 3px;
+    z-index: 10;
+    box-shadow: 3px 3px 0 rgba(0,0,0,0.15);
+    font-weight: 500;
+  }
+
+  .speech-bubble {
+    position: absolute;
+    background: #fff;
+    border: 2.5px solid #1a1a1a;
+    border-radius: 22px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 10;
+    box-shadow: 3px 3px 0 rgba(0,0,0,0.15);
+    max-width: 55%;
+    line-height: 1.5;
+  }
+
+  .speech-bubble::after {
+    content: '';
+    position: absolute;
+    bottom: -10px;
+    width: 0;
+    height: 0;
+    border: 10px solid transparent;
+    border-top-color: #1a1a1a;
+    border-bottom: 0;
+  }
+
+  .speech-bubble.left::after { left: 25px; }
+  .speech-bubble.right::after { right: 25px; }
+  .speech-bubble.center::after { left: 50%; transform: translateX(-50%); }
+
+  .speech-bubble.apology {
+    background: #fff9e6;
+    border-color: #c0392b;
+  }
+
+  .sfx {
+    position: absolute;
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-size: 36px;
+    color: #e74c3c;
+    font-weight: 900;
+    z-index: 10;
+    text-shadow: 3px 3px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 4px 4px 0 rgba(0,0,0,0.2);
+    transform: rotate(-12deg);
+  }
+
+  .sfx-clash {
+    position: absolute;
+    top: 15px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-5deg);
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-size: 28px;
+    color: #e74c3c;
+    font-weight: 900;
+    z-index: 10;
+    text-shadow: 2px 2px 0 #fff, -1px -1px 0 #fff, 4px 4px 0 rgba(0,0,0,0.2);
+  }
+
+  .panel-caption {
+    background: #fffef0;
+    border-top: 2.5px solid #1a1a1a;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .ending-text {
+    text-align: center;
+    font-family: 'ZCOOL KuaiLe', sans-serif;
+    font-size: 20px;
+    color: #c0392b;
+    margin-top: 25px;
+    padding: 18px;
+    background: linear-gradient(135deg, #fffef0, #fff9e6);
+    border: 2.5px dashed #c0392b;
+    border-radius: 8px;
+  }
+
+  .footer {
+    text-align: center;
+    font-size: 13px;
+    color: #aaa;
+    margin-top: 15px;
+    padding-bottom: 5px;
+  }
+
+  .footer .ai-tag {
+    display: inline-block;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    padding: 3px 14px;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<div class="comic-page">
+  <div class="comic-title">一件與好友鬧翻的小事</div>
+  <div class="comic-author">5A 蔡雯雯 <span class="badge">AI 漫畫創作</span></div>
+
+  <div class="comic-grid">
+
+    <!-- Panel 1: Kitchen - Red Bean Soup Memory -->
+    <div class="panel">
+      <div class="panel-scene">
+        <img src="comic-panels/panel1_kitchen.jpg" alt="廚房紅豆沙回憶">
+        <div class="narration-box">媽媽煮的紅豆沙，<br>讓我回憶起四年級…</div>
+      </div>
+      <div class="panel-caption">紅豆沙的香氣，喚起了回憶</div>
+    </div>
+
+    <!-- Panel 2: Walking to school with red beans -->
+    <div class="panel">
+      <div class="panel-scene">
+        <img src="comic-panels/panel2_walking.jpg" alt="上學路上捧紅豆">
+        <div class="narration-box">那天，我帶了紅豆回校<br>做濾水器實驗…</div>
+      </div>
+      <div class="panel-caption">小心翼翼捧著紅豆上學去</div>
+    </div>
+
+    <!-- Panel 3: Red beans spilling (dramatic) -->
+    <div class="panel">
+      <div class="panel-scene">
+        <img src="comic-panels/panel3_spill.jpg" alt="紅豆散落一地">
+        <div class="sfx" style="top: 15px; right: 25px;">啪！</div>
+        <div class="narration-box">小玲突然從背後碰了我一下——<br>紅豆倒了一地！</div>
+      </div>
+      <div class="panel-caption">紅豆散落一地！</div>
+    </div>
+
+    <!-- Panel 4: Argument (wide panel) -->
+    <div class="panel wide">
+      <div class="panel-scene">
+        <img src="comic-panels/panel4_argument.jpg" alt="兩人爭吵" style="object-position: center top;">
+        <div class="sfx-clash">爭吵！</div>
+        <div class="speech-bubble left" style="bottom: 25px; left: 15px;">
+          你是故意的！
+        </div>
+        <div class="speech-bubble right" style="bottom: 25px; right: 15px;">
+          對不起，我不是故意的！
+        </div>
+      </div>
+      <div class="panel-caption">你一句，我一句，吵得可厲害了</div>
+    </div>
+
+    <!-- Panel 5: Apology -->
+    <div class="panel">
+      <div class="panel-scene">
+        <img src="comic-panels/panel5_apology.jpg" alt="道歉">
+        <div class="narration-box">過了幾天，我鼓起勇氣<br>向小玲道歉了…</div>
+        <div class="speech-bubble apology left" style="bottom: 30px; left: 15px; font-size: 12px;">
+          小玲，對不起…<br>我不應該那樣說你
+        </div>
+      </div>
+      <div class="panel-caption">鼓起勇氣，打破沉默</div>
+    </div>
+
+    <!-- Panel 6: Reconciliation -->
+    <div class="panel">
+      <div class="panel-scene">
+        <img src="comic-panels/panel6_reconciliation.jpg" alt="和好">
+        <div class="narration-box">最後，我們互相原諒了對方。<br>朋友之間，應該互相包容。</div>
+      </div>
+      <div class="panel-caption">互相包容，友誼長存 ♥</div>
+    </div>
+
+  </div>
+
+  <div class="ending-text">
+    朋友之間應該互相包容 ✦ 蔡雯雯
+  </div>
+
+  <div class="footer">
+    <span class="ai-tag">AI 漫畫創作</span> &nbsp; 由小學生作文 → AI 分鏡 → Flux 圖像生成 → 漫畫排版
+  </div>
+</div>
+
+</body>
+</html>

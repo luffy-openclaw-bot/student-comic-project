@@ -1,0 +1,29 @@
+# Generated images and API keys — do not commit
+output/
+*.jpg
+*.png
+*.jpeg
+*.env
+.env
+*_api_key*
+credentials*
+
+# But keep example images (already generated, for reference)
+!examples/**/panels/*.jpg
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
