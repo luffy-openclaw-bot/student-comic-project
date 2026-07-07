@@ -43,6 +43,7 @@ class PanelSpec:
     sfx: str | None
     sfx_style: str  # "bam" | "clash" | "panic"
     manpu: str | None  # emoji symbol
+    manpu_pos: str  # "top-left" | "top-right" | "center" | "bottom-left" | "bottom-right"
     caption: str | None
     # Layout
     is_wide: bool  # spans full width
@@ -95,7 +96,7 @@ Design rules:
 6. Narration: horizontal text, extracted from essay (keep student's original words).
 7. Speech bubbles: type = "round" (normal) | "scream" (jagged, angry) | "thought" (dashed cloud) | "apology" (warm yellow).
 8. SFX in Chinese (啪！/ 糟了！/ 爭吵！). Style: "bam" (big red), "clash" (medium), "panic" (medium tilted).
-9. Manpu (manga symbols): 💢 anger, 💧 tears, ❗ shock, 😑 bored, ♥ love.
+9. Manpu (manga symbols): 💢 anger, 💧 tears, ❗ shock, 😑 bored, ♥ love. Position manpu away from narration and speech bubbles — use manpu_pos field.
 10. Low-density segments (≤2/14) use text-only panels (no image generation).
 11. Pure discussion/感悟 uses imagery in the final panel, not standalone.
 12. Master images should be composed for crop-friendliness: characters slightly larger, well-spaced.
@@ -169,6 +170,7 @@ Return JSON with this exact structure:
       "sfx": "中文音效 or null",
       "sfx_style": "bam|clash|panic",
       "manpu": "💢 or null",
+      "manpu_pos": "top-right|top-left|center|bottom-left|bottom-right (avoid overlapping narration/bubbles)",
       "caption": "中文caption or null",
       "is_wide": false,
       "layout_group": 1,
@@ -208,6 +210,7 @@ Return JSON with this exact structure:
             sfx=p.get("sfx"),
             sfx_style=p.get("sfx_style", "clash"),
             manpu=p.get("manpu"),
+            manpu_pos=p.get("manpu_pos", "top-right"),
             caption=p.get("caption"),
             is_wide=p.get("is_wide", False),
             layout_group=p.get("layout_group", 1),

@@ -58,6 +58,69 @@ def _bubble_style(bubble: dict) -> str:
         return "bottom: 25px; right: 15px;"
 
 
+def _manpu_pos_to_css(pos: str, panel: PanelSpec) -> dict:
+    """
+    Convert manpu position name to CSS properties.
+    
+    Position names:
+      top-left, top-right, center, bottom-left, bottom-right
+    
+    Includes collision avoidance: if the requested position would overlap
+    with narration or speech bubbles, shift to the opposite corner.
+    """
+    # Map position names to CSS
+    pos_map = {
+        "top-left": {"top": "10px", "left": "10px"},
+        "top-right": {"top": "10px", "right": "10px"},
+        "center": {"top": "50%", "left": "50%", "transform": "translate(-50%, -50%)"},
+        "bottom-left": {"bottom": "10px", "left": "10px"},
+        "bottom-right": {"bottom": "10px", "right": "10px"},
+    }
+    
+    requested = pos_map.get(pos, pos_map["top-right"])
+    
+    # Collision avoidance with narration
+    narration_corners = set()
+    if panel.narration:
+        np = panel.narration_pos
+        if np == "top-left":
+            narration_corners.add("top-left")
+        elif np == "top-right":
+            narration_corners.add("top-right")
+        elif np == "bottom-left":
+            narration_corners.add("bottom-left")
+        elif np == "bottom-right":
+            narration_corners.add("bottom-right")
+    
+    # Collision avoidance with speech bubbles
+    for b in panel.speech_bubbles:
+        bpos = b.get("position", "left")
+        if bpos == "left":
+            narration_corners.add("bottom-left")
+        else:
+            narration_corners.add("bottom-right")
+    
+    # If requested position collides, find an alternative
+    # Priority: requested → opposite corner → center
+    if pos in narration_corners:
+        # Try the opposite corner first
+        opposites = {
+            "top-left": "top-right",
+            "top-right": "top-left",
+            "bottom-left": "top-left",
+            "bottom-right": "top-right",
+            "center": "center",
+        }
+        alt = opposites.get(pos, "top-right")
+        if alt not in narration_corners:
+            requested = pos_map[alt]
+        else:
+            # All corners taken — use center (safe fallback)
+            requested = pos_map["center"]
+    
+    return requested
+
+
 def render_comic_html(
     storyboard: Storyboard,
     panel_images: dict[int, str],  # panel_id → filepath
@@ -97,6 +160,7 @@ def render_comic_html(
             "sfx": panel.sfx,
             "sfx_style": panel.sfx_style,
             "manpu": panel.manpu,
+            "manpu_pos_css": _manpu_pos_to_css(panel.manpu_pos, panel),
             "caption": panel.caption,
             "speech_bubbles": panel.speech_bubbles,
             "bubbles_data": [
