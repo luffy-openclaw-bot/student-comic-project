@@ -1,0 +1,1 @@
+"""Phase 1: Storyboard design — panel layout, camera, crop planning, overlays."""

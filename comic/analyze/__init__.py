@@ -1,0 +1,1 @@
+"""Phase 0: Story analysis — parse essay, extract characters, evaluate visual density."""

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ title }} — AI 漫畫創作</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=ZCOOL+KuaiLe&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a1a1a; font-family: 'Noto Sans TC', sans-serif; display: flex; justify-content: center; padding: 20px; min-height: 100vh; }
+  .manga-page { width: 840px; background: #fdfcf5; border: 2px solid #000; box-shadow: 0 10px 40px rgba(0,0,0,0.4); direction: ltr; overflow: hidden; }
+  .manga-header { background: #000; color: #fff; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .manga-header .title-block { display: flex; align-items: center; gap: 12px; }
+  .manga-header .title-vertical { writing-mode: vertical-rl; text-orientation: upright; font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 20px; letter-spacing: 4px; max-height: 80px; }
+  .manga-header .author { font-size: 12px; opacity: 0.7; }
+  .manga-header .badge { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; padding: 2px 10px; border-radius: 10px; font-size: 10px; }
+  .manga-body { padding: 14px; }
+  .black-bar { height: 6px; background: #000; margin: 0 -14px 12px; position: relative; }
+  .black-bar::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 14px; background: #000; border-radius: 2px; }
+  .black-bar .bar-text { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 8px; letter-spacing: 2px; z-index: 1; font-family: 'ZCOOL KuaiLe', sans-serif; }
+  .panel { position: relative; background: #fff; overflow: hidden; border: 3px solid #000; box-shadow: 2px 2px 0 rgba(0,0,0,0.1); }
+  .panel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .crop-panel { position: relative; background: #fff; overflow: hidden; border: 3px solid #000; }
+  .text-panel { background: linear-gradient(135deg, #fdfcf5, #f5e6d3); border: 3px solid #000; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .text-panel .big-text { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 28px; color: #333; text-align: center; line-height: 2; padding: 20px; }
+  .text-panel .big-text .keyword { color: #c0392b; font-size: 36px; }
+  .text-panel .sub-text { font-size: 14px; color: #888; margin-top: 10px; }
+  .speed-lines { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+  .speed-lines::before { content: ''; position: absolute; top: 50%; left: 50%; width: 300%; height: 300%; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, transparent 0deg, transparent 8deg, rgba(0,0,0,0.12) 8deg, rgba(0,0,0,0.12) 9deg); -webkit-mask: radial-gradient(circle, transparent 20%, #000 22%, #000 100%); mask: radial-gradient(circle, transparent 20%, #000 22%, #000 100%); }
+  .bubble { position: absolute; background: #fff; border: 2.5px solid #000; border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 700; z-index: 15; line-height: 1.5; white-space: pre-line; max-width: 50%; }
+  .bubble::after { content: ''; position: absolute; width: 0; height: 0; border: 8px solid transparent; }
+  .bubble.tail-bl::after { bottom: -8px; left: 15px; border-top-color: #000; border-bottom: 0; }
+  .bubble.tail-br::after { bottom: -8px; right: 15px; border-top-color: #000; border-bottom: 0; }
+  .bubble.thought { border-style: dashed; border-radius: 30px; background: #f0f0ff; }
+  .bubble.apology { background: #fff9e6; border-color: #c0392b; }
+  .bubble.scream { border: none; background: #fff; padding: 12px 18px; font-size: 15px; font-weight: 900; text-align: center; clip-path: polygon(0% 15%, 5% 5%, 15% 0%, 30% 5%, 50% 0%, 70% 5%, 85% 0%, 95% 5%, 100% 15%, 100% 85%, 95% 95%, 85% 100%, 70% 95%, 50% 100%, 30% 95%, 15% 100%, 5% 95%, 0% 85%); filter: drop-shadow(2px 2px 0 #000); }
+  .narration { position: absolute; background: rgba(255,254,240,0.95); border: 2.5px solid #000; padding: 6px 12px; font-size: 12px; line-height: 1.6; z-index: 15; max-width: 55%; font-weight: 500; white-space: pre-line; border-radius: 0; }
+  .sfx { position: absolute; font-family: 'ZCOOL KuaiLe', sans-serif; font-weight: 900; z-index: 20; pointer-events: none; }
+  .sfx.bam { font-size: 48px; transform: rotate(-15deg); color: #e74c3c; text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 5px 5px 0 rgba(0,0,0,0.2); }
+  .sfx.clash { font-size: 36px; transform: rotate(-8deg); color: #e74c3c; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 4px 4px 0 rgba(0,0,0,0.2); }
+  .sfx.panic { font-size: 40px; transform: rotate(-10deg); color: #e74c3c; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 4px 4px 0 rgba(0,0,0,0.2); }
+  .manpu { position: absolute; z-index: 18; font-size: 24px; pointer-events: none; }
+  .panel-caption { background: #000; color: #fff; padding: 3px 10px; font-size: 10px; font-style: italic; position: absolute; bottom: 0; left: 0; z-index: 15; }
+  .tilt-r { clip-path: polygon(0 0, 100% 0, 100% 92%, 4% 100%); }
+  .tilt-l { clip-path: polygon(0 0, 100% 0, 96% 100%, 0 92%); }
+  .ending-page { background: #000; color: #fff; text-align: center; padding: 40px 30px; }
+  .ending-page .lesson-vertical { writing-mode: vertical-rl; text-orientation: upright; font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 28px; letter-spacing: 8px; margin: 0 auto; max-height: 200px; line-height: 1.8; }
+  .ending-page .author-credit { margin-top: 25px; font-size: 14px; opacity: 0.5; }
+  .ending-page .ai-credit { margin-top: 15px; font-size: 10px; opacity: 0.3; }
+  .ending-page .deco-dots { color: #c0392b; font-size: 16px; margin: 15px 0; letter-spacing: 10px; }
+  .page-number { text-align: center; font-size: 11px; color: #999; padding: 8px 0; background: #fdfcf5; }
+  .row { display: flex; gap: 12px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<div class="manga-page">
+  <div class="manga-header">
+    <div class="title-block">
+      <div class="title-vertical">{{ title }}</div>
+      <div class="badge">AI漫畫</div>
+    </div>
+    <div class="author">{{ author }}</div>
+  </div>
+
+  <div class="black-bar" style="margin-top:0;"><div class="bar-text">START</div></div>
+
+  <div class="manga-body">
+    {% for panel in panels %}
+    {% if panel.is_wide %}
+    {# Wide panel: full width #}
+    <div class="panel{% if panel.shape == 'tilt-r' %} tilt-r{% elif panel.shape == 'tilt-l' %} tilt-l{% endif %}" style="width:100%; height:{{ panel.height_px }}px; margin-bottom:12px; position:relative;">
+      {% if panel.image_src %}
+      <img src="{{ panel.image_src }}" alt="panel {{ panel.id }}">
+      {% elif panel.type == 'text' %}
+      <div class="text-panel" style="width:100%; height:{{ panel.height_px }}px;">
+        <div class="big-text">{{ panel.narration or '' }}</div>
+      </div>
+      {% endif %}
+      {% if panel.narration and panel.type != 'text' %}
+      <div class="narration" style="{% for k, v in panel.narration_pos.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.narration }}</div>
+      {% endif %}
+      {% for b in panel.bubbles_data %}
+      <div class="{{ b.class }}" style="{{ b.style }}">{{ b.text }}</div>
+      {% endfor %}
+      {% if panel.sfx %}
+      <div class="sfx {{ panel.sfx_style }}" style="top:10px; left:50%; transform:translateX(-50%);">{{ panel.sfx }}</div>
+      {% endif %}
+      {% if panel.manpu %}
+      <div class="manpu" style="top:30%; left:50%;">{{ panel.manpu }}</div>
+      {% endif %}
+      {% if panel.caption %}
+      <div class="panel-caption">{{ panel.caption }}</div>
+      {% endif %}
+    </div>
+    {% else %}
+    {# Non-wide panel: placed in a row #}
+    {% if loop.index0 == 0 or panels[loop.index0 - 1].is_wide or panels[loop.index0 - 1].layout_group != panel.layout_group %}
+    <div class="row">
+    {% endif %}
+      <div class="{% if panel.type == 'crop' %}crop-panel{% elif panel.type == 'text' %}text-panel{% else %}panel{% endif %}{% if panel.shape == 'tilt-r' %} tilt-r{% elif panel.shape == 'tilt-l' %} tilt-l{% endif %}" style="width:{{ panel.width_pct }}%; height:{{ panel.height_px }}px; flex-shrink:0; position:relative;">
+        {% if panel.image_src %}
+        <img src="{{ panel.image_src }}" alt="panel {{ panel.id }}" {% if panel.crop_position %}style="width:180%; height:180%; object-fit:cover; object-position:{{ panel.crop_position }};"{% endif %}>
+        {% elif panel.type == 'text' %}
+        <div class="big-text">{{ panel.narration or '' }}</div>
+        {% endif %}
+        {% if panel.narration and panel.type != 'text' %}
+        <div class="narration" style="{% for k, v in panel.narration_pos.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.narration }}</div>
+        {% endif %}
+        {% for b in panel.bubbles_data %}
+        <div class="{{ b.class }}" style="{{ b.style }}">{{ b.text }}</div>
+        {% endfor %}
+        {% if panel.sfx %}
+        <div class="sfx {{ panel.sfx_style }}" style="top:10px; left:50%; transform:translateX(-50%);">{{ panel.sfx }}</div>
+        {% endif %}
+        {% if panel.manpu %}
+        <div class="manpu" style="top:20%; right:15%;">{{ panel.manpu }}</div>
+        {% endif %}
+        {% if panel.caption %}
+        <div class="panel-caption">{{ panel.caption }}</div>
+        {% endif %}
+      </div>
+    {% if loop.last or (loop.index0 < panels|length - 1 and (panels[loop.index0 + 1].is_wide or panels[loop.index0 + 1].layout_group != panel.layout_group)) %}
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="ending-page">
+    <div class="deco-dots">✦ ✦ ✦</div>
+    <div class="lesson-vertical">{{ ending_text }}</div>
+    <div class="deco-dots">✦ ✦ ✦</div>
+    <div class="author-credit">— {{ author }}</div>
+    <div class="ai-credit">AI 漫畫創作 • Flux Kontext Pro • Student Comic Project v0.3</div>
+  </div>
+
+  <div class="page-number">— 1 —</div>
+</div>
+
+</body>
+</html>

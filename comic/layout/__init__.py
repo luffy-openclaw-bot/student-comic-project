@@ -1,0 +1,1 @@
+"""Phase 3: HTML layout — generate manga page from storyboard."""

@@ -1,0 +1,138 @@
+"""
+Template engine — generates self-contained HTML manga page from a Storyboard.
+
+Uses Jinja2 templates. All panel images are base64-embedded for portability.
+"""
+import base64
+import os
+from pathlib import Path
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from comic.storyboard.panel_planner import Storyboard, PanelSpec
+
+
+def _img_to_base64(filepath: str) -> str:
+    """Convert image file to base64 data URI."""
+    with open(filepath, "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def _pos_to_css(pos: str) -> dict:
+    """Convert narration position name to CSS top/left values."""
+    mapping = {
+        "top-left": {"top": "15px", "left": "15px"},
+        "top-right": {"top": "15px", "right": "15px"},
+        "bottom-left": {"bottom": "10px", "left": "15px"},
+        "bottom-right": {"bottom": "10px", "right": "15px"},
+    }
+    return mapping.get(pos, mapping["top-left"])
+
+
+def _bubble_class(bubble: dict) -> str:
+    """Get CSS class for bubble type."""
+    classes = ["bubble"]
+    btype = bubble.get("type", "round")
+    style = bubble.get("style", "")
+    if btype == "scream":
+        classes.append("scream")
+    elif btype == "thought":
+        classes.append("thought")
+    elif btype == "apology" or style == "apology":
+        classes.append("apology")
+    # Tail direction
+    pos = bubble.get("position", "left")
+    if pos == "left":
+        classes.append("tail-bl")
+    else:
+        classes.append("tail-br")
+    return " ".join(classes)
+
+
+def _bubble_style(bubble: dict) -> str:
+    """Get inline CSS for bubble position."""
+    pos = bubble.get("position", "left")
+    if pos == "left":
+        return "bottom: 25px; left: 15px;"
+    else:
+        return "bottom: 25px; right: 15px;"
+
+
+def render_comic_html(
+    storyboard: Storyboard,
+    panel_images: dict[int, str],  # panel_id → filepath
+    output_path: str,
+) -> str:
+    """
+    Render the full HTML manga page.
+
+    Args:
+        storyboard: Storyboard with all panel specs
+        panel_images: dict mapping panel_id to image filepath (for master + crop panels)
+        output_path: where to save the HTML file
+
+    Returns:
+        Path to the generated HTML file
+    """
+    env = Environment(
+        loader=FileSystemLoader(str(Path(__file__).parent.parent.parent / "templates")),
+        autoescape=select_autoescape(["html"]),
+    )
+
+    # Prepare panel data for template
+    panels_data = []
+    for panel in storyboard.panels:
+        pd = {
+            "id": panel.id,
+            "type": panel.panel_type,
+            "size": panel.size,
+            "width_pct": panel.width_pct,
+            "height_px": panel.height_px,
+            "shape": panel.shape,
+            "emotion": panel.emotion_level,
+            "is_wide": panel.is_wide,
+            "layout_group": panel.layout_group,
+            "narration": panel.narration,
+            "narration_pos": _pos_to_css(panel.narration_pos),
+            "sfx": panel.sfx,
+            "sfx_style": panel.sfx_style,
+            "manpu": panel.manpu,
+            "caption": panel.caption,
+            "speech_bubbles": panel.speech_bubbles,
+            "bubbles_data": [
+                {
+                    "text": b.get("text", ""),
+                    "class": _bubble_class(b),
+                    "style": _bubble_style(b),
+                }
+                for b in panel.speech_bubbles
+            ],
+            "image_src": None,
+            "crop_position": panel.crop_object_position if panel.panel_type == "crop" else None,
+            "source_panel_id": panel.source_panel,
+        }
+
+        # Get image source
+        if panel.panel_type == "image" and panel.id in panel_images:
+            pd["image_src"] = _img_to_base64(panel_images[panel.id])
+        elif panel.panel_type == "crop" and panel.source_panel in panel_images:
+            pd["image_src"] = _img_to_base64(panel_images[panel.source_panel])
+            # Calculate crop zoom
+            pd["crop_zoom_w"] = 180  # default zoom for close-up
+            pd["crop_zoom_h"] = 180
+
+        panels_data.append(pd)
+
+    template = env.get_template("base.html")
+    html = template.render(
+        title=storyboard.title,
+        author=storyboard.author,
+        ending_text=storyboard.ending_text,
+        panels=panels_data,
+        total_credits=storyboard.total_credits,
+    )
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    return output_path
