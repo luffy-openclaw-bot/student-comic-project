@@ -1,29 +1,25 @@
 """
 Compact prompt builder for Z-Image — fits within 1000 character limit.
 
-Z-Image has a 1000 char prompt limit. We use a compressed STYLE_LOCK
-and condensed character/scene descriptions to fit.
+Uses the selected art style preset's compact version.
 """
-from comic.config import STYLE_LOCK
+import os
+from comic.config.styles import get_style
+from comic.config import ART_STYLE
 from comic.storyboard.panel_planner import PanelSpec
 from comic.analyze.story_parser import StoryAnalysis
 
 
-# Compressed style lock (shorter but retains key style anchors)
-STYLE_LOCK_COMPACT = (
-    "Children's manga illustration, Ghibli-inspired, clean cel-shading, "
-    "warm pastel colors, large expressive eyes, round faces, soft lighting, "
-    "no text, single illustration, digital painting, warm nostalgic tone."
-)
-
-
 def build_zimage_prompt(panel: PanelSpec, analysis: StoryAnalysis) -> str:
     """Build a compact prompt for Z-Image within 1000 chars."""
+    style_name = os.environ.get("ART_STYLE", ART_STYLE)
+    style = get_style(style_name)
+    style_lock = style["compact"]
+
     # Character block — compressed (only present characters)
     char_parts = []
     for name in panel.characters:
         if name in analysis.characters:
-            # Truncate char_block to essential parts
             full = analysis.characters[name].char_block
             # Keep first 120 chars (age, ethnicity, hair, face, clothing)
             char_parts.append(full[:120])
@@ -33,22 +29,19 @@ def build_zimage_prompt(panel: PanelSpec, analysis: StoryAnalysis) -> str:
     scene_block = panel.scene_prompt
 
     # Combine and truncate if needed
-    prompt = f"{STYLE_LOCK_COMPACT}\n{char_block}\n{scene_block}"
+    prompt = f"{style_lock}\n{char_block}\n{scene_block}"
 
     if len(prompt) > 1000:
         # Priority: scene > char > style
-        # Reduce style lock first
-        style = STYLE_LOCK_COMPACT[:80]
-        prompt = f"{style}\n{char_block}\n{scene_block}"
-        
+        style_lock = style_lock[:80]
+        prompt = f"{style_lock}\n{char_block}\n{scene_block}"
+
         if len(prompt) > 1000:
-            # Reduce char block
-            available = 1000 - len(scene_block) - len(style) - 4
+            available = 1000 - len(scene_block) - len(style_lock) - 4
             char_block = char_block[:available]
-            prompt = f"{style}\n{char_block}\n{scene_block}"
-            
+            prompt = f"{style_lock}\n{char_block}\n{scene_block}"
+
         if len(prompt) > 1000:
-            # Last resort: hard truncate
             prompt = prompt[:997] + "..."
 
     return prompt

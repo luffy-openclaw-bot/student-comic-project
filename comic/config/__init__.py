@@ -17,7 +17,17 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "glm-5.1")
 FLUXAPI_BASE = "https://api.fluxapi.ai/api/v1"
 FLUXAPI_MODEL = "flux-kontext-pro"
 
+# === Image Provider ===
+# "kie" = KIE.AI Z-Image ($0.004/img, 1000 char limit)
+# "flux" = FluxAPI Kontext Pro (~$0.10/img, no limit)
+IMAGE_PROVIDER = os.environ.get("IMAGE_PROVIDER", "kie")
+
+# === Art Style ===
+# Available: ghibli, toriyama, watercolor, manga-bw, chibi, realistic
+ART_STYLE = os.environ.get("ART_STYLE", "ghibli")
+
 # === Style Lock (DO NOT MODIFY — this ensures consistent art style) ===
+# Now loaded from styles.py presets. This remains for backward compatibility.
 STYLE_LOCK = (
     "Children's educational manga illustration. "
     "Clean line art with soft cel-shading. "
