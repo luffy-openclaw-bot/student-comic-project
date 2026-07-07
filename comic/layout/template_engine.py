@@ -2,19 +2,69 @@
 Template engine — generates self-contained HTML manga page from a Storyboard.
 
 Uses Jinja2 templates. All panel images are base64-embedded for portability.
+Images are compressed and resized before embedding to minimize file size.
 """
 import base64
+import io
 import os
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from comic.storyboard.panel_planner import Storyboard, PanelSpec
 
+# === Image compression settings ===
+MAX_WIDTH = 840          # max display width in pixels (manga page is 840px)
+JPEG_QUALITY = 72        # quality 70-80 is good for web; 72 saves ~60% size vs raw
+THUMBNAIL_WIDTH = 20     # tiny placeholder for blur-up effect
+
+
+def _compress_image(filepath: str, max_width: int = MAX_WIDTH, quality: int = JPEG_QUALITY) -> bytes:
+    """Compress and resize image. Returns JPEG bytes."""
+    from PIL import Image as PILImage
+
+    img = PILImage.open(filepath)
+
+    # Convert RGBA to RGB (JPEG doesn't support alpha)
+    if img.mode in ('RGBA', 'P'):
+        img = img.convert('RGB')
+    elif img.mode != 'RGB':
+        img = img.convert('RGB')
+
+    # Resize if wider than max_width (keep aspect ratio)
+    if img.width > max_width:
+        new_height = int(img.height * max_width / img.width)
+        img = img.resize((max_width, new_height), PILImage.LANCZOS)
+
+    # Save as compressed JPEG
+    buf = io.BytesIO()
+    img.save(buf, format='JPEG', quality=quality, optimize=True)
+    return buf.getvalue()
+
+
+def _make_thumbnail(filepath: str, width: int = THUMBNAIL_WIDTH) -> str:
+    """Create a tiny blurred placeholder for progressive loading. Returns base64."""
+    from PIL import Image as PILImage, ImageFilter
+
+    img = PILImage.open(filepath)
+    if img.mode != 'RGB':
+        img = img.convert('RGB')
+
+    # Tiny resize
+    h = max(1, int(img.height * width / img.width))
+    thumb = img.resize((width, h), PILImage.LANCZOS)
+    # Blur it slightly for the blur-up effect
+    thumb = thumb.filter(ImageFilter.GaussianBlur(2))
+
+    buf = io.BytesIO()
+    thumb.save(buf, format='JPEG', quality=40)
+    b64 = base64.b64encode(buf.getvalue()).decode()
+    return f"data:image/jpeg;base64,{b64}"
+
 
 def _img_to_base64(filepath: str) -> str:
-    """Convert image file to base64 data URI."""
-    with open(filepath, "rb") as f:
-        b64 = base64.b64encode(f.read()).decode()
+    """Compress image and convert to base64 data URI."""
+    compressed = _compress_image(filepath)
+    b64 = base64.b64encode(compressed).decode()
     return f"data:image/jpeg;base64,{b64}"
 
 
@@ -176,11 +226,15 @@ def render_comic_html(
             "source_panel_id": panel.source_panel,
         }
 
-        # Get image source
+        # Get image source (compressed + with thumbnail placeholder)
         if panel.panel_type == "image" and panel.id in panel_images:
-            pd["image_src"] = _img_to_base64(panel_images[panel.id])
+            img_path = panel_images[panel.id]
+            pd["image_src"] = _img_to_base64(img_path)
+            pd["thumb_src"] = _make_thumbnail(img_path)
         elif panel.panel_type == "crop" and panel.source_panel in panel_images:
-            pd["image_src"] = _img_to_base64(panel_images[panel.source_panel])
+            img_path = panel_images[panel.source_panel]
+            pd["image_src"] = _img_to_base64(img_path)
+            pd["thumb_src"] = _make_thumbnail(img_path)
             # Calculate crop zoom
             pd["crop_zoom_w"] = 180  # default zoom for close-up
             pd["crop_zoom_h"] = 180
