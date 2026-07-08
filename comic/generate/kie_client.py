@@ -70,18 +70,36 @@ def submit_zimage(prompt: str, aspect_ratio: str = "1:1") -> str:
 
 
 def poll_zimage(task_id: str, max_attempts: int = 60, interval: int = 3) -> str:
-    """Poll task status. Returns image URL on success."""
+    """Poll task status. Returns image URL on success.
+
+    Retries on transient network errors (httpx.RequestError, JSON decode
+    errors) up to 3 times per attempt before giving up.
+    """
     api_key = _get_api_key()
     headers = {"Authorization": f"Bearer {api_key}"}
+    max_retries = 3  # transient error retries per poll attempt
     for attempt in range(max_attempts):
         time.sleep(interval)
-        r = httpx.get(
-            f"{KIE_BASE}/jobs/recordInfo",
-            headers=headers,
-            params={"taskId": task_id},
-            timeout=15,
-        )
-        data = r.json()
+        data = None
+        for retry in range(max_retries):
+            try:
+                r = httpx.get(
+                    f"{KIE_BASE}/jobs/recordInfo",
+                    headers=headers,
+                    params={"taskId": task_id},
+                    timeout=15,
+                )
+                data = r.json()
+                break
+            except (httpx.RequestError, json.JSONDecodeError) as e:
+                if retry < max_retries - 1:
+                    time.sleep(2)
+                    continue
+                print(f"WARNING: Poll attempt {attempt+1} failed after {max_retries} retries: {e}")
+                # Skip this poll cycle, try again next iteration
+                break
+        if data is None:
+            continue
         state = data.get("data", {}).get("state", "")
         
         if state == "success":
