@@ -175,6 +175,7 @@ def render_comic_html(
     storyboard: Storyboard,
     panel_images: dict[int, str],  # panel_id → filepath
     output_path: str,
+    cta: dict | None = None,  # optional call-to-action block for promo comics
 ) -> str:
     """
     Render the full HTML manga page.
@@ -183,6 +184,7 @@ def render_comic_html(
         storyboard: Storyboard with all panel specs
         panel_images: dict mapping panel_id to image filepath (for master + crop panels)
         output_path: where to save the HTML file
+        cta: optional dict with keys: title, url, codes (list of {label, value}), tagline
 
     Returns:
         Path to the generated HTML file
@@ -248,6 +250,7 @@ def render_comic_html(
         ending_text=storyboard.ending_text,
         panels=panels_data,
         total_credits=storyboard.total_credits,
+        cta=cta,
     )
 
     with open(output_path, "w", encoding="utf-8") as f:

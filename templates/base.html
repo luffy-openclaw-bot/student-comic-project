@@ -51,6 +51,17 @@
   .page-number { text-align: center; font-size: 11px; color: #999; padding: 8px 0; background: #fdfcf5; }
   .row { display: flex; gap: 12px; margin-bottom: 12px; }
 
+  /* === CTA BLOCK (for promo/marketing comics) === */
+  .cta-block { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; padding: 30px 25px; text-align: center; }
+  .cta-block .cta-title { font-family: 'ZCOOL KuaiLe', sans-serif; font-size: 22px; margin-bottom: 15px; color: #f0c040; }
+  .cta-block .cta-link { display: inline-block; background: #f0c040; color: #1a1a2e; padding: 10px 24px; border-radius: 20px; font-size: 14px; font-weight: 700; text-decoration: none; margin: 8px 0; word-break: break-all; }
+  .cta-block .cta-link:hover { background: #ffd700; }
+  .cta-block .cta-codes { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-top: 15px; }
+  .cta-block .cta-code-item { background: rgba(255,255,255,0.1); border: 1px dashed rgba(240,192,64,0.5); border-radius: 8px; padding: 8px 16px; }
+  .cta-block .cta-code-label { font-size: 11px; opacity: 0.7; margin-bottom: 3px; }
+  .cta-block .cta-code-value { font-family: monospace; font-size: 16px; font-weight: 700; color: #f0c040; letter-spacing: 1px; }
+  .cta-block .cta-tagline { font-size: 12px; opacity: 0.6; margin-top: 12px; }
+
   /* === LAZY LOADING + BLUR-UP === */
   .lazy-img {
     position: relative; width: 100%; height: 100%; overflow: hidden;
@@ -171,6 +182,24 @@
     <div class="author-credit">— {{ author }}</div>
     <div class="ai-credit">AI 漫畫創作 • Student Comic Project v0.4</div>
   </div>
+
+  {% if cta %}
+  <div class="cta-block">
+    {% if cta.title %}<div class="cta-title">{{ cta.title }}</div>{% endif %}
+    {% if cta.url %}<a href="{{ cta.url }}" class="cta-link">{{ cta.url }}</a>{% endif %}
+    {% if cta.codes %}
+    <div class="cta-codes">
+      {% for code in cta.codes %}
+      <div class="cta-code-item">
+        <div class="cta-code-label">{{ code.label }}</div>
+        <div class="cta-code-value">{{ code.value }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if cta.tagline %}<div class="cta-tagline">{{ cta.tagline }}</div>{% endif %}
+  </div>
+  {% endif %}
 
   <div class="page-number">— 1 —</div>
 </div>
