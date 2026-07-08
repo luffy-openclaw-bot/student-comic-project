@@ -8,6 +8,7 @@ import base64
 import io
 import os
 from pathlib import Path
+from typing import Optional, Dict, List, Tuple, Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from comic.storyboard.panel_planner import Storyboard, PanelSpec
@@ -90,6 +91,7 @@ def _bubble_class(bubble: dict) -> str:
         classes.append("thought")
     elif btype == "apology" or style == "apology":
         classes.append("apology")
+    
     # Tail direction
     pos = bubble.get("position", "left")
     if pos == "left":
@@ -99,108 +101,140 @@ def _bubble_class(bubble: dict) -> str:
     return " ".join(classes)
 
 
-def _bubble_style(bubble: dict) -> str:
-    """Get inline CSS for bubble position."""
-    pos = bubble.get("position", "left")
-    if pos == "left":
-        return "bottom: 25px; left: 15px;"
-    else:
-        return "bottom: 25px; right: 15px;"
+def _rects_overlap(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> bool:
+    """Check if two rects (l, t, r, b) overlap."""
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
 
 
-def _manpu_pos_to_css(pos: str, panel: PanelSpec) -> dict:
+def _resolve_panel_overlaps(panel: PanelSpec) -> Dict[str, Any]:
     """
-    Convert manpu position name to CSS properties.
+    Calculates non-overlapping CSS positions for all elements in a panel.
     
-    Position names:
-      top-left, top-right, center, bottom-left, bottom-right
+    Algorithm: Place elements in priority order (narration first, bubbles next, etc.).
+    When placing an element, compute its bounding box. If it overlaps any
+    already-placed element, shift it away (up, then flip sides).
     
-    Includes collision avoidance: if the requested position would overlap
-    with narration or speech bubbles, shift to the opposite corner.
+    Priority order (placed first wins):
+    1. Narration
+    2. Speech Bubbles
+    3. SFX
+    4. Manpu
+    5. Caption
     """
-    # Map position names to CSS
-    pos_map = {
-        "top-left": {"top": "10px", "left": "10px"},
-        "top-right": {"top": "10px", "right": "10px"},
-        "center": {"top": "50%", "left": "50%", "transform": "translate(-50%, -50%)"},
-        "bottom-left": {"bottom": "10px", "left": "10px"},
-        "bottom-right": {"bottom": "10px", "right": "10px"},
+    pw = 840 * panel.width_pct / 100
+    ph = panel.height_px
+    
+    # Track placed elements as (left, top, right, bottom) rects
+    occupied: List[Tuple[float, float, float, float]] = []
+    
+    results: Dict[str, Any] = {
+        "narration_css": {},
+        "bubbles_css": [],
+        "sfx_css": {"top": "10px", "left": "50%", "transform": "translateX(-50%)"},
+        "manpu_css": {},
+        "caption_css": {"bottom": "0px", "left": "0px"}
     }
-    
-    requested = pos_map.get(pos, pos_map["top-right"])
-    
-    # Collision avoidance with narration
-    narration_corners = set()
+
+    # --- 1. Narration ---
     if panel.narration:
-        np = panel.narration_pos
-        if np == "top-left":
-            narration_corners.add("top-left")
-        elif np == "top-right":
-            narration_corners.add("top-right")
-        elif np == "bottom-left":
-            narration_corners.add("bottom-left")
-        elif np == "bottom-right":
-            narration_corners.add("bottom-right")
-    
-    # Collision avoidance with speech bubbles
+        css = _pos_to_css(panel.narration_pos)
+        w, h = pw * 0.55, 40
+        if "left" in panel.narration_pos:
+            l, r = 15, 15 + w
+        else:
+            r, l = pw - 15, pw - 15 - w
+        if "top" in panel.narration_pos:
+            t, b = 15, 15 + h
+        else:
+            b, t = ph - 10, ph - 10 - h
+        occupied.append((l, t, r, b))
+        results["narration_css"] = css
+
+    # --- 2. Speech Bubbles ---
     for b in panel.speech_bubbles:
-        bpos = b.get("position", "left")
-        if bpos == "left":
-            narration_corners.add("bottom-left")
+        pos = b.get("position", "left")
+        w, h = pw * 0.4, 60
+        if pos == "left":
+            l, r = 15, 15 + w
         else:
-            narration_corners.add("bottom-right")
-    
-    # If requested position collides, find an alternative
-    # Priority: requested → opposite corner → center
-    if pos in narration_corners:
-        # Try the opposite corner first
-        opposites = {
-            "top-left": "top-right",
-            "top-right": "top-left",
-            "bottom-left": "top-left",
-            "bottom-right": "top-right",
-            "center": "center",
+            r, l = pw - 15, pw - 15 - w
+        t = ph - h - 25  # Start at bottom
+        
+        # Shift up until no overlap
+        while any(_rects_overlap((l, t, l+w, t+h), r2) for r2 in occupied):
+            t -= 50
+            if t < 0:
+                t = 0
+                break
+        
+        occupied.append((l, t, l+w, t+h))
+        
+        bubble_style = {
+            "bottom": f"{ph - t - h}px",
+            "left": f"{l}px" if pos == "left" else "auto",
+            "right": f"{pw - (l+w)}px" if pos != "left" else "auto"
         }
-        alt = opposites.get(pos, "top-right")
-        if alt not in narration_corners:
-            requested = pos_map[alt]
-        else:
-            # All corners taken — use center (safe fallback)
-            requested = pos_map["center"]
-    
-    return requested
+        results["bubbles_css"].append(bubble_style)
+
+    # --- 3. SFX ---
+    if panel.sfx:
+        w, h = 200, 50
+        l, t = (pw - w) / 2, 10
+        
+        if any(_rects_overlap((l, t, l+w, t+h), r2) for r2 in occupied):
+            t += 60  # Push down if overlaps
+        
+        occupied.append((l, t, l+w, t+h))
+        results["sfx_css"] = {"top": f"{t}px", "left": "50%", "transform": "translateX(-50%)"}
+
+    # --- 4. Manpu ---
+    if panel.manpu:
+        manpu_map = {
+            "top-left": (10, 10), "top-right": (pw-30, 10),
+            "center": (pw/2, ph/2), "bottom-left": (10, ph-30), "bottom-right": (pw-30, ph-30)
+        }
+        l, t = manpu_map.get(panel.manpu_pos, manpu_map["top-right"])
+        w, h = 30, 30
+        
+        if any(_rects_overlap((l, t, l+w, t+h), r2) for r2 in occupied):
+            # Flip sides to avoid overlap
+            if "left" in panel.manpu_pos:
+                l, t = manpu_map["top-right"]
+            elif "right" in panel.manpu_pos:
+                l, t = manpu_map["top-left"]
+            else:
+                l, t = manpu_map["top-right"]
+        
+        occupied.append((l, t, l+w, t+h))
+        results["manpu_css"] = {"top": f"{t}px", "left": f"{l}px"}
+
+    # --- 5. Caption ---
+    if panel.caption:
+        w, h = pw * 0.3, 20
+        l, t = 0, ph - h
+        
+        if any(_rects_overlap((l, t, l+w, t+h), r2) for r2 in occupied):
+            l = pw - w  # Move to right if overlaps
+        
+        results["caption_css"] = {"bottom": "0px", "left": f"{l}px", "right": "auto"}
+
+    return results
 
 
 def render_comic_html(
     storyboard: Storyboard,
-    panel_images: dict[int, str],  # panel_id → filepath
+    panel_images: dict[int, str],
     output_path: str,
-    cta: dict | None = None,  # optional call-to-action block for promo comics
+    cta: dict | None = None,
 ) -> str:
-    """
-    Render the full HTML manga page.
-
-    Args:
-        storyboard: Storyboard with all panel specs
-        panel_images: dict mapping panel_id to image filepath (for master + crop panels)
-        output_path: where to save the HTML file
-        cta: optional dict with keys: title, url, codes (list of {label, value}), tagline
-
-    Returns:
-        Path to the generated HTML file
-    """
     env = Environment(
         loader=FileSystemLoader(str(Path(__file__).parent.parent.parent / "templates")),
         autoescape=select_autoescape(["html"]),
     )
 
-    # Prepare panel data for template
-    # Base64 cache: filepath → (base64_str, thumb_str) to avoid re-encoding
-    # the same image multiple times (dedup panels, CSS-fallback crops)
     _b64_cache: dict[str, tuple[str, str]] = {}
 
     def _get_cached_image(img_path: str) -> tuple[str, str]:
-        """Get (image_src, thumb_src) from cache or encode fresh."""
         if img_path not in _b64_cache:
             _b64_cache[img_path] = (
                 _img_to_base64(img_path),
@@ -210,6 +244,8 @@ def render_comic_html(
 
     panels_data = []
     for panel in storyboard.panels:
+        overlaps = _resolve_panel_overlaps(panel)
+        
         pd = {
             "id": panel.id,
             "type": panel.panel_type,
@@ -221,32 +257,31 @@ def render_comic_html(
             "is_wide": panel.is_wide,
             "layout_group": panel.layout_group,
             "narration": panel.narration,
-            "narration_pos": _pos_to_css(panel.narration_pos),
+            "narration_pos": overlaps["narration_css"],
             "sfx": panel.sfx,
             "sfx_style": panel.sfx_style,
+            "sfx_css": overlaps["sfx_css"],
             "manpu": panel.manpu,
-            "manpu_pos_css": _manpu_pos_to_css(panel.manpu_pos, panel),
+            "manpu_pos_css": overlaps["manpu_css"],
             "caption": panel.caption,
+            "caption_css": overlaps["caption_css"],
             "speech_bubbles": panel.speech_bubbles,
             "bubbles_data": [
                 {
                     "text": b.get("text", ""),
                     "class": _bubble_class(b),
-                    "style": _bubble_style(b),
+                    "style": s,
                 }
-                for b in panel.speech_bubbles
+                for b, s in zip(panel.speech_bubbles, overlaps["bubbles_css"])
             ],
             "image_src": None,
             "thumb_src": None,
             "crop_position": panel.crop_object_position if panel.panel_type == "crop" else None,
             "crop_zoom": panel.crop_zoom,
             "source_panel_id": panel.source_panel,
-            # PIL crop flag: if the crop panel has its own unique image file
-            # (not the source panel's file), it's a PIL crop — no CSS zoom needed
             "is_pil_crop": False,
         }
 
-        # Get image source (compressed + with thumbnail placeholder)
         if panel.panel_type == "image" and panel.id in panel_images:
             img_path = panel_images[panel.id]
             pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
@@ -254,18 +289,12 @@ def render_comic_html(
         elif panel.panel_type == "crop" and panel.id in panel_images:
             img_path = panel_images[panel.id]
             source_path = panel_images.get(panel.source_panel, "") if panel.source_panel else ""
-
-            # Check if this is a PIL crop (own file) or CSS fallback (same file as source)
             if img_path != source_path:
-                # PIL crop — has its own pre-cropped image file
                 pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
                 pd["is_pil_crop"] = True
-                # No CSS zoom needed — image is already cropped
                 pd["crop_position"] = None
             else:
-                # CSS fallback — use source image with CSS object-position zoom
                 pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
-                # Use per-panel crop_zoom instead of hardcoded 180%
                 pd["crop_zoom"] = panel.crop_zoom
 
         panels_data.append(pd)

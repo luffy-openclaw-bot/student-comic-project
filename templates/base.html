@@ -127,13 +127,13 @@
       <div class="{{ b.class }}" style="{{ b.style }}">{{ b.text }}</div>
       {% endfor %}
       {% if panel.sfx %}
-      <div class="sfx {{ panel.sfx_style }}" style="top:10px; left:50%; transform:translateX(-50%);">{{ panel.sfx }}</div>
+      <div class="sfx {{ panel.sfx_style }}" style="{% for k, v in panel.sfx_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.sfx }}</div>
       {% endif %}
       {% if panel.manpu %}
       <div class="manpu" style="{% for k, v in panel.manpu_pos_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.manpu }}</div>
       {% endif %}
       {% if panel.caption %}
-      <div class="panel-caption">{{ panel.caption }}</div>
+      <div class="panel-caption" style="{% for k, v in panel.caption_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.caption }}</div>
       {% endif %}
     </div>
     {% else %}
@@ -159,13 +159,13 @@
         <div class="{{ b.class }}" style="{{ b.style }}">{{ b.text }}</div>
         {% endfor %}
         {% if panel.sfx %}
-        <div class="sfx {{ panel.sfx_style }}" style="top:10px; left:50%; transform:translateX(-50%);">{{ panel.sfx }}</div>
+        <div class="sfx {{ panel.sfx_style }}" style="{% for k, v in panel.sfx_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.sfx }}</div>
         {% endif %}
         {% if panel.manpu %}
         <div class="manpu" style="{% for k, v in panel.manpu_pos_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.manpu }}</div>
         {% endif %}
         {% if panel.caption %}
-        <div class="panel-caption">{{ panel.caption }}</div>
+        <div class="panel-caption" style="{% for k, v in panel.caption_css.items() %}{{ k }}:{{ v }};{% endfor %}">{{ panel.caption }}</div>
         {% endif %}
       </div>
     {% if loop.last or (loop.index0 < panels|length - 1 and (panels[loop.index0 + 1].is_wide or panels[loop.index0 + 1].layout_group != panel.layout_group)) %}

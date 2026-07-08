@@ -72,6 +72,31 @@ python3 src/comic_generator.py
 生成圖片後，用 HTML 模板組合漫畫版面。
 參考 `examples/wenwen-v2/comic-storyboard.html` 的結構。
 
+## 排版元素避撞機制
+
+漫畫面板內的疊加元素（旁白、對白框、SFX、Manpu 符號、Caption），
+透過 `_resolve_panel_overlaps()` 函數自動分配位置，確保唔會互相遮擋。
+
+### 元素優先級（先放置者優先）
+
+| 優先級 | 元素 | 預設位置 |
+|--------|------|----------|
+| 1 | 旁白 (Narration) | 四角（top-left / top-right / bottom-left / bottom-right） |
+| 2 | 對白框 (Speech Bubbles) | 底部左右（bottom-left / bottom-right），如有需要向上移動 |
+| 3 | SFX 音效字 | 頂部中央，如遮擋旁白則自動下移 |
+| 4 | Manpu 符號 | 四角，如位置被佔用自動調轉方向 |
+| 5 | Caption | 底部左側，如被遮擋則移至右側 |
+
+### 演算法
+
+1. 根據面板尺寸 (`width_pct × 840px`, `height_px`) 計算每個元素嘅估算 bounding box
+2. 按優先級逐一放置元素：若新元素同已放置元素重疊，自動向上移動（氣泡）或翻轉方向（Manpu）
+3. 若所有方向都衝突，以不完美但安全嘅方式放置，確保元素可讀
+
+### 覆寫行為
+
+LLM 嘅 `manpu_pos` 指示仍然生效，但系統會喺發現衝突時自動修正，確保視覺效果正確。
+
 ## Credit 管理
 
 - 每格漫畫 = 1 credit
