@@ -8,6 +8,14 @@
 ## [Unreleased] — 待整理到 repo
 
 ### 新增
+- `kie_client.py` lazy loading：`_get_api_key()` 改為喺 call time 讀取 env，唔再喺 import 時 freeze。支援 `/tmp/.kie_key` fallback。
+- `kie_client.py` `poll_zimage` 加入重試邏輯：每個 poll cycle 對 transient network error 重試 3 次，2s backoff。
+- Skill pitfall #41：background process stdout 延遲問題同 nohup workaround。
+- Skill pitfall #42：Vision 模型 `llava-llama-3-8b` 喺 ollama.com 唔存在，改為 `gemini-3-flash-preview`。
+- `kie_prompt_builder.py` 截斷改為按 sentence boundary，唔再喺句子中間切斷角色描述。
+- `base.html` 加入 optional CTA block 支援推廣類漫畫（URL、推薦碼、兌換碼）。
+
+### 新增
 - `docs/workflow-spec-v0.3.md`：裁切複用策略
   - 一幅主圖透過 CSS `object-position` 裁切出多格漫畫格（零 credit）
   - 5 種裁切格類型：主格 / 特寫格 / 反應格 / 細節格 / 動作格
