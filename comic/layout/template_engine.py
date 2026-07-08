@@ -18,6 +18,12 @@ MAX_WIDTH = 840          # max display width in pixels (manga page is 840px)
 JPEG_QUALITY = 72        # quality 70-80 is good for web; 72 saves ~60% size vs raw
 THUMBNAIL_WIDTH = 20     # tiny placeholder for blur-up effect
 
+# === OG image settings (WhatsApp/social link preview) ===
+OG_IMAGE_WIDTH = 1200    # standard OG image width
+OG_IMAGE_HEIGHT = 630    # standard OG image height
+OG_IMAGE_MAX_KB = 300    # WhatsApp limit ~300KB; start with q=75 and reduce if needed
+OG_IMAGE_QUALITY_START = 75
+
 
 def _compress_image(filepath: str, max_width: int = MAX_WIDTH, quality: int = JPEG_QUALITY) -> bytes:
     """Compress and resize image. Returns JPEG bytes."""
@@ -226,6 +232,8 @@ def render_comic_html(
     panel_images: dict[int, str],
     output_path: str,
     cta: dict | None = None,
+    meta_url: str | None = None,
+    meta_base_url: str | None = None,
 ) -> str:
     env = Environment(
         loader=FileSystemLoader(str(Path(__file__).parent.parent.parent / "templates")),
@@ -299,6 +307,84 @@ def render_comic_html(
 
         panels_data.append(pd)
 
+    # Build meta vars
+    meta_description = (
+        f"AI 漫畫《{storyboard.title}》by {storyboard.author}｜"
+        + "｜".join(p.narration or "" for p in storyboard.panels[:3] if p.narration)
+    )[:200]
+
+    # Use first panel image as OG image if available
+    first_img_path = next(
+        (panel_images[p.id] for p in storyboard.panels if p.id in panel_images), None
+    )
+
+    # Canonical URL: prefer explicit meta_url, else construct from base_url
+    resolved_url = meta_url or (
+        (meta_base_url.rstrip("/") + "/" + Path(output_path).name)
+        if meta_base_url else ""
+    )
+
+    # OG/Twitter image: generate a compressed thumbnail for social sharing
+    og_image_url = None
+    if first_img_path and meta_base_url:
+        from PIL import Image as _PILImage
+
+        try:
+            img = _PILImage.open(first_img_path)
+            img_og = img.resize((OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT), _PILImage.Resampling.LANCZOS)
+            og_filename = "og-image.jpg"
+            og_path = str(Path(output_path).parent / og_filename)
+
+            # Compress: start at quality 75, reduce until under 300KB
+            quality = OG_IMAGE_QUALITY_START
+            for q in range(quality, 30, -5):
+                buf = io.BytesIO()
+                img_og.save(buf, format="JPEG", quality=q, optimize=True)
+                size_kb = buf.tell() / 1024
+                if size_kb <= OG_IMAGE_MAX_KB:
+                    with open(og_path, "wb") as f:
+                        f.write(buf.getvalue())
+                    break
+            else:
+                # Last resort: save whatever we got at quality 35
+                buf = io.BytesIO()
+                img_og.save(buf, format="JPEG", quality=35, optimize=True)
+                with open(og_path, "wb") as f:
+                    f.write(buf.getvalue())
+
+            og_image_url = f"{meta_base_url.rstrip('/')}/{og_filename}"
+            print(f"  OG image: {og_path} ({os.path.getsize(og_path)/1024:.0f} KB)")
+        except Exception as e:
+            print(f"  ⚠️ OG image generation failed: {e}")
+            # Fallback: use original panel image URL
+            img_filename = Path(first_img_path).name
+            og_image_url = f"{meta_base_url.rstrip('/')}/panels/{img_filename}"
+    elif first_img_path and not meta_base_url:
+        og_image_url = None  # suppress file:// og:image
+    else:
+        og_image_url = None
+
+    # JSON-LD Structured Data
+    slug = "".join(c if c.isalnum() or c in " -_" else "_" for c in storyboard.title)[:40]
+    json_ld = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": storyboard.title,
+        "description": meta_description,
+        "author": {"@type": "Person", "name": storyboard.author},
+        "publisher": {
+            "@type": "Organization",
+            "name": "AI 漫畫創作",
+            "url": "https://comic.apihubs.dev",
+        },
+        "datePublished": "2026-07-08",
+        "image": og_image_url,
+        "url": resolved_url,
+        "keywords": "原子,科普,教育,AI漫畫,科學,小學",
+    }
+    import json as _json
+    json_ld_str = _json.dumps(json_ld, ensure_ascii=False)
+
     template = env.get_template("base.html")
     html = template.render(
         title=storyboard.title,
@@ -307,6 +393,10 @@ def render_comic_html(
         panels=panels_data,
         total_credits=storyboard.total_credits,
         cta=cta,
+        meta_description=meta_description,
+        meta_url=resolved_url,
+        meta_image=og_image_url,
+        json_ld=json_ld_str,
     )
 
     with open(output_path, "w", encoding="utf-8") as f:

@@ -21,7 +21,7 @@ def main():
     parser.add_argument("--max-panels", type=int, default=0, help="Maximum number of panels (0 = unlimited)")
     parser.add_argument("--skip-generation", action="store_true", help="Skip image generation (Phase 2)")
     parser.add_argument("--style", "-s", default="ghibli",
-                        choices=["ghibli", "toriyama", "watercolor", "manga-bw", "chibi", "kpop-lady", "realistic", "tech-no-human", "tech-no-face"],
+                        choices=["ghibli", "toriyama", "watercolor", "manga-bw", "chibi", "kpop-lady", "realistic", "toy-story", "tech-no-human", "tech-no-face"],
                         help="Art style preset (default: ghibli)")
     parser.add_argument("--provider", "-p", default="kie",
                         choices=["kie", "flux"],

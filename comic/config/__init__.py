@@ -5,7 +5,7 @@ from pathlib import Path
 # === Paths ===
 PROJECT_ROOT = Path(__file__).parent.parent
 TEMPLATES_DIR = PROJECT_ROOT / "templates"
-OUTPUT_DIR = PROJECT_ROOT / "output"
+OUTPUT_DIR = PROJECT_ROOT.parent / "output"
 
 # === API Keys ===
 FLUXAPI_KEY = os.environ.get("FLUXAPI_KEY", "")

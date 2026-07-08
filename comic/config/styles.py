@@ -211,6 +211,31 @@ STYLES = {
         ),
     },
 
+    # Toy Story 風格：Pixar/Disney CGI 動畫風
+    "toy-story": {
+        "name": "Toy Story 動畫風",
+        "full": (
+            "Pixar/Disney CGI animated movie aesthetic illustration. "
+            "Smooth 3D computer graphics with plastic-like surfaces and rounded forms. "
+            "Vibrant cheerful color palette with warm golden lighting. "
+            "Toy Story-inspired character design: expressive large eyes, "
+            "rounded friendly faces, simplified cute proportions, "
+            "bright colorful outfits with simple patterns. "
+            "Soft ambient occlusion shadows with warm fill light. "
+            "Glossy material highlights reminiscent of plastic toys. "
+            "NO text, NO speech bubbles, NO comic panels, NO words in the image. "
+            "Single standalone illustration only, not a grid. "
+            "CGI 3D animated movie render, smooth surfaces, toy-like character feel, "
+            "warm nostalgic Pixar tone throughout."
+        ),
+        "compact": (
+            "Pixar/Disney CGI animated movie aesthetic, smooth 3D graphics, "
+            "rounded plastic-like surfaces, vibrant cheerful colors, warm golden lighting, "
+            "expressive large eyes, rounded friendly faces, glossy highlights, "
+            "soft shadows, no text, single illustration, warm nostalgic Pixar tone."
+        ),
+    },
+
     # 寫實插畫風：更真實的比例和光影
     "realistic": {
         "name": "寫實插畫風",

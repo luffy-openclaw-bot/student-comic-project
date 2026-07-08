@@ -30,6 +30,7 @@ class PipelineResult:
     panel_images: dict = field(default_factory=dict)
     summary: str = ""
     credits_used: int = 0
+    meta_base_url: Optional[str] = None
 
     def print_report(self):
         if self.analysis:
@@ -51,11 +52,13 @@ class ComicPipeline:
         author: str = "",
         output_dir: str = str(OUTPUT_DIR),
         max_panels: int = 0,
+        meta_base_url: str | None = None,
     ):
         self.essay_text = essay_text
         self.author = author
         self.output_dir = Path(output_dir)
         self.max_panels = max_panels
+        self.meta_base_url = meta_base_url
 
     def run_analyze_only(self) -> PipelineResult:
         """Run Phase 0 only — story analysis."""
@@ -334,7 +337,12 @@ class ComicPipeline:
                     panel_images[panel.id] = panel_images[panel.source_panel]
 
         try:
-            render_comic_html(storyboard, panel_images, output_html)
+            render_comic_html(
+                storyboard,
+                panel_images,
+                output_html,
+                meta_base_url=self.meta_base_url,
+            )
             print(f"✅ 漫畫完成: {output_html}")
         except Exception as e:
             print(f"❌ 排版失敗: {e}")
@@ -354,5 +362,6 @@ class ComicPipeline:
             output_html=output_html,
             panel_images=panel_images,
             credits_used=credits_used,
-            summary=f"Generated {len(panel_images)} images, {credits_used} credits used.",
+            meta_base_url=self.meta_base_url,
+            summary=f"Comic generated: {len(panel_images)} images",
         )
