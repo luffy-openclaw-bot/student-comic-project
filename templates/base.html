@@ -113,7 +113,7 @@
         {% if panel.thumb_src %}
         <img src="{{ panel.thumb_src }}" class="thumb" alt="">
         {% endif %}
-        <img data-src="{{ panel.image_src }}" alt="panel {{ panel.id }}" class="full lazy-load" {% if panel.crop_position %}style="width:180%; height:180%; object-fit:cover; object-position:{{ panel.crop_position }};"{% endif %}>
+        <img data-src="{{ panel.image_src }}" alt="panel {{ panel.id }}" class="full lazy-load" {% if panel.crop_position %}style="width:{{ panel.crop_zoom }}%; height:{{ panel.crop_zoom }}%; object-fit:cover; object-position:{{ panel.crop_position }};"{% endif %}>
       </div>
       {% elif panel.type == 'text' %}
       <div class="text-panel" style="width:100%; height:{{ panel.height_px }}px;">
@@ -147,7 +147,7 @@
           {% if panel.thumb_src %}
           <img src="{{ panel.thumb_src }}" class="thumb" alt="">
           {% endif %}
-          <img data-src="{{ panel.image_src }}" alt="panel {{ panel.id }}" class="full lazy-load" {% if panel.crop_position %}style="width:180%; height:180%; object-fit:cover; object-position:{{ panel.crop_position }};"{% endif %}>
+          <img data-src="{{ panel.image_src }}" alt="panel {{ panel.id }}" class="full lazy-load" {% if panel.crop_position %}style="width:{{ panel.crop_zoom }}%; height:{{ panel.crop_zoom }}%; object-fit:cover; object-position:{{ panel.crop_position }};"{% endif %}>
         </div>
         {% elif panel.type == 'text' %}
         <div class="big-text">{{ panel.narration or '' }}</div>

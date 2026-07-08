@@ -109,7 +109,7 @@ class ComicPipeline:
         panels_dir = out_dir / "panels"
         panels_dir.mkdir(parents=True, exist_ok=True)
 
-        # Phase 2: Image generation
+        # Phase 2: Image generation (credit-optimized)
         panel_images = {}  # panel_id → filepath
         credits_used = 0
 
@@ -122,41 +122,199 @@ class ComicPipeline:
         elif provider == "kie":
             from comic.generate.kie_client import generate_zimage, download_image as kie_download
             from comic.generate.kie_prompt_builder import build_zimage_prompt
-            print(f"\n🎨 Phase 2: KIE.AI Z-Image 生成 {storyboard.total_credits} 張圖片...")
+            from comic.generate.grid_generator import (
+                build_generation_plan, slice_grid_image, crop_panel_image,
+                print_plan_summary, REGION_MAP,
+            )
+            print(f"\n🎨 Phase 2: KIE.AI Z-Image 生成 (credit optimization)...")
+
             master_panels = get_master_panels(storyboard)
 
-            for i, panel in enumerate(master_panels):
-                prompt = build_zimage_prompt(panel, analysis)
-                print(f"  [{i+1}/{len(master_panels)}] P{panel.id}: {panel.size} ({len(prompt)} chars)...")
+            # Build prompts for all master panels
+            prompts = {}
+            for panel in master_panels:
+                prompts[panel.id] = build_zimage_prompt(panel, analysis)
+
+            # Build optimized generation plan
+            plan = build_generation_plan(storyboard, prompts)
+            print_plan_summary(plan)
+
+            # Execute generation tasks
+            for i, task in enumerate(plan.tasks):
+                print(f"  [{i+1}/{len(plan.tasks)}] {task.task_type.upper()} "
+                      f"panels={task.panel_ids} ({len(task.prompt)} chars)...")
+
+                # Check for dedup: if this task's prompt is identical to a
+                # previously generated task, skip generation
+                dedup_task_idx = None
+                for prev_idx, prev_task in enumerate(plan.tasks[:i]):
+                    if prev_task.prompt == task.prompt:
+                        dedup_task_idx = prev_idx
+                        break
+
+                if dedup_task_idx is not None:
+                    # Reuse previous task's image
+                    prev_task = plan.tasks[dedup_task_idx]
+                    for pid in task.panel_ids:
+                        if prev_task.panel_ids[0] in panel_images:
+                            panel_images[pid] = panel_images[prev_task.panel_ids[0]]
+                            print(f"  ♻️ P{pid} dedup from P{prev_task.panel_ids[0]}")
+                    continue
+
                 try:
-                    image_url = generate_zimage(prompt, panel.aspect_ratio)
-                    filepath = str(panels_dir / f"panel_{panel.id}.jpg")
-                    kie_download(image_url, filepath)
-                    panel_images[panel.id] = filepath
+                    image_url = generate_zimage(task.prompt, task.aspect_ratio)
+                    raw_path = str(panels_dir / f"raw_task_{i}.jpg")
+                    kie_download(image_url, raw_path)
                     credits_used += 1
-                    print(f"  ✅ 已下載")
+
+                    if task.task_type == "grid":
+                        # Slice the wide image into per-panel sub-images
+                        sliced = slice_grid_image(
+                            raw_path, task.panel_ids,
+                            task.slice_positions, str(panels_dir),
+                        )
+                        panel_images.update(sliced)
+                        print(f"  ✅ Grid: {len(sliced)} panels sliced from 1 image")
+                        # Clean up raw image to save disk
+                        try:
+                            _os.remove(raw_path)
+                        except OSError:
+                            pass
+                    else:
+                        # Single panel
+                        pid = task.panel_ids[0]
+                        filepath = str(panels_dir / f"panel_{pid}.jpg")
+                        _os.rename(raw_path, filepath)
+                        panel_images[pid] = filepath
+                        print(f"  ✅ P{pid} downloaded")
+
                 except Exception as e:
-                    print(f"  ❌ 失敗: {e}")
+                    print(f"  ❌ Generation failed: {e}")
+
                 time.sleep(1)
+
+            # Handle dedup: panels that reuse another panel's image
+            for pid, src_pid in plan.dedup_map.items():
+                if src_pid in panel_images and pid not in panel_images:
+                    panel_images[pid] = panel_images[src_pid]
+                    print(f"  ♻️ P{pid} reuses P{src_pid}'s image")
+
+            # Generate PIL-based crops for crop panels
+            crop_count = 0
+            for panel in storyboard.panels:
+                if panel.panel_type != "crop":
+                    continue
+                src = panel.source_panel
+                if src not in panel_images:
+                    continue
+                src_path = panel_images[src]
+                crop_path = str(panels_dir / f"panel_{panel.id}.jpg")
+                region = panel.crop_region or "center"
+                if region not in REGION_MAP:
+                    region = "center"
+                try:
+                    crop_panel_image(
+                        src_path, crop_path,
+                        region=region,
+                        zoom_pct=panel.crop_zoom,
+                        target_aspect=panel.aspect_ratio,
+                    )
+                    panel_images[panel.id] = crop_path
+                    crop_count += 1
+                except Exception as e:
+                    print(f"  ⚠️ Crop P{panel.id} failed: {e}, using CSS fallback")
+                    panel_images[panel.id] = src_path  # fallback to CSS crop
+
+            if crop_count > 0:
+                print(f"  ✂️ {crop_count} crop panels generated via PIL")
 
         elif provider == "flux" and FLUXAPI_KEY:
             from comic.generate.flux_client import generate_image, download_image as flux_download
-            print(f"\n🎨 Phase 2: FluxAPI 生成 {storyboard.total_credits} 張圖片...")
+            from comic.generate.grid_generator import (
+                build_generation_plan, slice_grid_image, crop_panel_image,
+                print_plan_summary, REGION_MAP,
+            )
+            print(f"\n🎨 Phase 2: FluxAPI 生成 (credit optimization)...")
+
             master_panels = get_master_panels(storyboard)
 
-            for i, panel in enumerate(master_panels):
-                prompt = build_panel_prompt(panel, analysis)
-                print(f"  [{i+1}/{len(master_panels)}] P{panel.id}: {panel.size}...")
+            # Build prompts for all master panels
+            prompts = {}
+            for panel in master_panels:
+                prompts[panel.id] = build_panel_prompt(panel, analysis)
+
+            # Build optimized generation plan
+            plan = build_generation_plan(storyboard, prompts)
+            print_plan_summary(plan)
+
+            # Execute generation tasks
+            for i, task in enumerate(plan.tasks):
+                print(f"  [{i+1}/{len(plan.tasks)}] {task.task_type.upper()} "
+                      f"panels={task.panel_ids}...")
+
                 try:
-                    image_url = generate_image(prompt, panel.aspect_ratio)
-                    filepath = str(panels_dir / f"panel_{panel.id}.jpg")
-                    flux_download(image_url, filepath)
-                    panel_images[panel.id] = filepath
+                    image_url = generate_image(task.prompt, task.aspect_ratio)
+                    raw_path = str(panels_dir / f"raw_task_{i}.jpg")
+                    flux_download(image_url, raw_path)
                     credits_used += 1
-                    print(f"  ✅ 已下載 ({credits_used} credits)")
+
+                    if task.task_type == "grid":
+                        sliced = slice_grid_image(
+                            raw_path, task.panel_ids,
+                            task.slice_positions, str(panels_dir),
+                        )
+                        panel_images.update(sliced)
+                        print(f"  ✅ Grid: {len(sliced)} panels from 1 image ({credits_used} credits)")
+                        try:
+                            _os.remove(raw_path)
+                        except OSError:
+                            pass
+                    else:
+                        pid = task.panel_ids[0]
+                        filepath = str(panels_dir / f"panel_{pid}.jpg")
+                        _os.rename(raw_path, filepath)
+                        panel_images[pid] = filepath
+                        print(f"  ✅ P{pid} ({credits_used} credits)")
+
                 except Exception as e:
-                    print(f"  ❌ 失敗: {e}")
+                    print(f"  ❌ Failed: {e}")
+
                 time.sleep(1)
+
+            # Handle dedup
+            for pid, src_pid in plan.dedup_map.items():
+                if src_pid in panel_images and pid not in panel_images:
+                    panel_images[pid] = panel_images[src_pid]
+                    print(f"  ♻️ P{pid} reuses P{src_pid}'s image")
+
+            # Generate PIL-based crops
+            crop_count = 0
+            for panel in storyboard.panels:
+                if panel.panel_type != "crop":
+                    continue
+                src = panel.source_panel
+                if src not in panel_images:
+                    continue
+                src_path = panel_images[src]
+                crop_path = str(panels_dir / f"panel_{panel.id}.jpg")
+                region = panel.crop_region or "center"
+                if region not in REGION_MAP:
+                    region = "center"
+                try:
+                    crop_panel_image(
+                        src_path, crop_path,
+                        region=region,
+                        zoom_pct=panel.crop_zoom,
+                        target_aspect=panel.aspect_ratio,
+                    )
+                    panel_images[panel.id] = crop_path
+                    crop_count += 1
+                except Exception as e:
+                    print(f"  ⚠️ Crop P{panel.id} failed: {e}, using CSS fallback")
+                    panel_images[panel.id] = src_path
+
+            if crop_count > 0:
+                print(f"  ✂️ {crop_count} crop panels generated via PIL")
         else:
             print("\n⏭️ Phase 2: 跳過圖片生成（無 API key）")
 
@@ -167,10 +325,13 @@ class ComicPipeline:
         print("\n📐 Phase 3: 排版組裝中...")
         output_html = str(out_dir / "comic-storyboard.html")
 
-        # For crop panels, map source panel images
+        # For crop panels that didn't get a PIL crop (skip_generation or
+        # crop failure), fall back to using the source panel image with
+        # CSS object-position zoom
         for panel in storyboard.panels:
-            if panel.panel_type == "crop" and panel.source_panel in panel_images:
-                panel_images[panel.id] = panel_images[panel.source_panel]
+            if panel.panel_type == "crop" and panel.id not in panel_images:
+                if panel.source_panel in panel_images:
+                    panel_images[panel.id] = panel_images[panel.source_panel]
 
         try:
             render_comic_html(storyboard, panel_images, output_html)

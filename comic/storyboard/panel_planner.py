@@ -35,7 +35,9 @@ class PanelSpec:
     aspect_ratio: str  # for API: "1:1" | "16:9" etc.
     # Crop spec
     source_panel: int | None  # which panel to crop from (for crop type)
-    crop_object_position: str  # CSS object-position value
+    crop_object_position: str  # CSS object-position value (fallback when no PIL crop)
+    crop_zoom: int  # zoom percentage for crop (e.g. 180 = 1.8x zoom)
+    crop_region: str | None  # PIL crop hint: "left" | "right" | "center" | "top-left" etc.
     # Overlay spec
     narration: str | None
     narration_pos: str  # "top-left" | "top-right" | "bottom-left" | "bottom-right"
@@ -91,8 +93,13 @@ Design rules:
 1. Panel size = emotion × visual density: high emotion + high density = splash (largest); low density = text-only or small.
 2. Reading direction: LEFT TO RIGHT (Western/children's book style, NOT Japanese right-to-left).
 3. Camera angles must serve the story: close-up for emotions, wide for scenes, dynamic for action.
-4. Crop panels reuse master panel images via CSS object-position — zero credits. Only same-scene panels can share.
-5. Scene prompts must be in English, combining the analysis's scene_description with camera/action/emotion.
+4. Crop panels reuse master panel images — zero credits. Only same-scene panels can share.
+   - Use crop_zoom (120-250, default 180) to control how tight the crop is.
+   - Use crop_region ("left", "right", "center", "top-left", "top-right", "bottom-left", "bottom-right", "top", "bottom") to specify WHICH part of the master to crop. Choose the region that best shows the relevant character/action.
+5. Grid composition: when 2+ adjacent master panels share the same layout_group (same row), compose them into ONE wide image (16:9) and crop per-panel slices. This saves credits: N panels in a row = 1 credit instead of N.
+   - Mark these panels with aspect_ratio "16:9" and add "grid_role": "left"/"right"/"center" to scene_prompt description.
+   - For grid panels, describe the LEFT half / RIGHT half scene clearly so the image can be split.
+6. Scene prompts must be in English, combining the analysis's scene_description with camera/action/emotion.
 6. Narration: horizontal text, extracted from essay (keep student's original words).
 7. Speech bubbles: type = "round" (normal) | "scream" (jagged, angry) | "thought" (dashed cloud) | "apology" (warm yellow).
 8. SFX in Chinese (啪！/ 糟了！/ 爭吵！). Style: "bam" (big red), "clash" (medium), "panic" (medium tilted).
@@ -100,9 +107,10 @@ Design rules:
 10. Low-density segments (≤2/14) use text-only panels (no image generation).
 11. Pure discussion/感悟 uses imagery in the final panel, not standalone.
 12. Master images should be composed for crop-friendliness: characters slightly larger, well-spaced.
-13. Aspect ratio "1:1" for most; "16:9" for wide splash panels.
+13. Aspect ratio "1:1" for most; "16:9" for wide splash panels AND grid-composed row panels.
 14. Panel count is flexible — let the story decide naturally.
 15. Ending text page: black background, white vertical text (handled by template, just provide the text).
+16. Maximize credit savings: prefer crop panels over new master images when the scene is shared. Prefer grid composition when 2+ panels are in the same row with different scenes.
 """
 
 
@@ -164,6 +172,8 @@ Return JSON with this exact structure:
       "aspect_ratio": "1:1",
       "source_panel": null,
       "crop_object_position": "50% 50%",
+      "crop_zoom": 180,
+      "crop_region": "center",
       "narration": "中文旁白 or null",
       "narration_pos": "top-left",
       "speech_bubbles": [{{"text": "中文對白", "type": "round|scream|thought|apology", "position": "left|right", "style": ""}}],
@@ -204,6 +214,8 @@ Return JSON with this exact structure:
             aspect_ratio=p.get("aspect_ratio", "1:1"),
             source_panel=p.get("source_panel"),
             crop_object_position=p.get("crop_object_position", "50% 50%"),
+            crop_zoom=p.get("crop_zoom", 180),
+            crop_region=p.get("crop_region"),
             narration=p.get("narration"),
             narration_pos=p.get("narration_pos", "top-left"),
             speech_bubbles=p.get("speech_bubbles", []),

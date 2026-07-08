@@ -120,6 +120,97 @@ STYLES = {
         ),
     },
 
+    # K-pop Lady 風：K-pop 偶像音樂錄影帶美學，時尚靚麗
+    "kpop-lady": {
+        "name": "K-pop Lady 風",
+        "full": (
+            "K-pop music video aesthetic illustration. "
+            "Glamorous glossy digital painting with vibrant saturated colors and neon accents. "
+            "Korean pop idol-inspired character design: flawless dewy skin, "
+            "stylish trendy hairstyles, fashionable modern outfits, confident poses. "
+            "Clean polished magazine-quality rendering with dramatic studio lighting. "
+            "Sparkling glamorous atmosphere with glitter effects and soft bokeh backgrounds. "
+            "Semi-realistic idealized proportions with K-beauty aesthetic. "
+            "NO text, NO speech bubbles, NO comic panels, NO words in the image. "
+            "Single standalone illustration only, not a grid. "
+            "Digital painting with glossy finish, vibrant K-pop tone throughout."
+        ),
+        "compact": (
+            "K-pop music video aesthetic, glamorous glossy digital painting, "
+            "vibrant saturated colors, neon accents, Korean pop idol style, "
+            "flawless dewy skin, trendy hairstyles, fashionable outfits, "
+            "dramatic studio lighting, sparkling glitter atmosphere, soft bokeh, "
+            "semi-realistic idealized proportions, K-beauty, "
+            "no text, single illustration, vibrant K-pop tone."
+        ),
+    },
+
+    # 科技有人無面風：有人物但唔展示面孔
+    "tech-no-face": {
+        "name": "科技有人無面風",
+        "full": (
+            "Futuristic technology illustration with human characters but NO faces visible. "
+            "Humans shown from behind, as silhouettes, looking away, or with heads tilted down. "
+            "Clean digital art with sleek modern aesthetic. "
+            "Cool color palette with electric blue, cyan, and neon accents on dark backgrounds. "
+            "Focus on technology: servers, dashboards, code screens, circuit boards, "
+            "AI neural networks, data flow visualizations, automation pipelines, "
+            "holographic interfaces, cloud infrastructure, mobile and desktop devices. "
+            "Human figures wear modern tech clothing (headphones, smart watches, hoodies) "
+            "but their faces are NEVER shown — only backs of heads, silhouettes, or hands typing. "
+            "Isometric and 3D render style with glossy surfaces and glowing edges. "
+            "Dramatic tech lighting with screen glow, LED accents, and ambient blue light. "
+            "NO faces, NO facial features, NO eyes, NO noses, NO mouths visible on humans. "
+            "NO text, NO speech bubbles, NO comic panels, NO words in the image. "
+            "Single standalone illustration only, not a grid. "
+            "Digital painting with smooth gradients, particle effects, and circuit patterns. "
+            "High-tech futuristic atmosphere throughout."
+        ),
+        "compact": (
+            "Futuristic tech illustration, humans present but NO faces visible, "
+            "characters shown from behind or as silhouettes looking away, "
+            "cool blue cyan neon palette on dark backgrounds, "
+            "servers dashboards code screens circuit boards AI neural networks "
+            "data flows automation pipelines holographic interfaces, "
+            "modern tech clothing headphones smartwatches, hands typing, "
+            "isometric 3D render glossy surfaces glowing edges, "
+            "dramatic tech lighting screen glow LED accents, "
+            "NO faces NO facial features NO eyes, "
+            "no text no speech bubbles single illustration, "
+            "high-tech futuristic atmosphere."
+        ),
+    },
+
+    # 科技無人風：純科技場景、無人物
+    "tech-no-human": {
+        "name": "科技無人風",
+        "full": (
+            "Futuristic technology illustration with NO human characters. "
+            "Clean digital art with sleek modern aesthetic. "
+            "Cool color palette with electric blue, cyan, and neon accents on dark backgrounds. "
+            "Focus on technology objects: servers, dashboards, code screens, circuit boards, "
+            "AI neural networks, data flow visualizations, automation pipelines, "
+            "holographic interfaces, cloud infrastructure, mobile and desktop devices. "
+            "Isometric and 3D render style with glossy surfaces and glowing edges. "
+            "Dramatic tech lighting with screen glow, LED accents, and ambient blue light. "
+            "NO humans, NO people, NO faces, NO characters. "
+            "NO text, NO speech bubbles, NO comic panels, NO words in the image. "
+            "Single standalone illustration only, not a grid. "
+            "Digital painting with smooth gradients, particle effects, and circuit patterns. "
+            "High-tech futuristic atmosphere throughout."
+        ),
+        "compact": (
+            "Futuristic tech illustration, NO humans, NO people, "
+            "cool blue cyan neon palette on dark backgrounds, "
+            "servers dashboards code screens circuit boards AI neural networks "
+            "data flows automation pipelines holographic interfaces cloud infrastructure, "
+            "isometric 3D render glossy surfaces glowing edges, "
+            "dramatic tech lighting screen glow LED accents, "
+            "no text no speech bubbles single illustration, "
+            "high-tech futuristic atmosphere."
+        ),
+    },
+
     # 寫實插畫風：更真實的比例和光影
     "realistic": {
         "name": "寫實插畫風",

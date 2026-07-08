@@ -33,7 +33,7 @@ def _compress_image(filepath: str, max_width: int = MAX_WIDTH, quality: int = JP
     # Resize if wider than max_width (keep aspect ratio)
     if img.width > max_width:
         new_height = int(img.height * max_width / img.width)
-        img = img.resize((max_width, new_height), PILImage.LANCZOS)
+        img = img.resize((max_width, new_height), PILImage.Resampling.LANCZOS)
 
     # Save as compressed JPEG
     buf = io.BytesIO()
@@ -51,7 +51,7 @@ def _make_thumbnail(filepath: str, width: int = THUMBNAIL_WIDTH) -> str:
 
     # Tiny resize
     h = max(1, int(img.height * width / img.width))
-    thumb = img.resize((width, h), PILImage.LANCZOS)
+    thumb = img.resize((width, h), PILImage.Resampling.LANCZOS)
     # Blur it slightly for the blur-up effect
     thumb = thumb.filter(ImageFilter.GaussianBlur(2))
 
@@ -195,6 +195,19 @@ def render_comic_html(
     )
 
     # Prepare panel data for template
+    # Base64 cache: filepath → (base64_str, thumb_str) to avoid re-encoding
+    # the same image multiple times (dedup panels, CSS-fallback crops)
+    _b64_cache: dict[str, tuple[str, str]] = {}
+
+    def _get_cached_image(img_path: str) -> tuple[str, str]:
+        """Get (image_src, thumb_src) from cache or encode fresh."""
+        if img_path not in _b64_cache:
+            _b64_cache[img_path] = (
+                _img_to_base64(img_path),
+                _make_thumbnail(img_path),
+            )
+        return _b64_cache[img_path]
+
     panels_data = []
     for panel in storyboard.panels:
         pd = {
@@ -224,22 +237,36 @@ def render_comic_html(
                 for b in panel.speech_bubbles
             ],
             "image_src": None,
+            "thumb_src": None,
             "crop_position": panel.crop_object_position if panel.panel_type == "crop" else None,
+            "crop_zoom": panel.crop_zoom,
             "source_panel_id": panel.source_panel,
+            # PIL crop flag: if the crop panel has its own unique image file
+            # (not the source panel's file), it's a PIL crop — no CSS zoom needed
+            "is_pil_crop": False,
         }
 
         # Get image source (compressed + with thumbnail placeholder)
         if panel.panel_type == "image" and panel.id in panel_images:
             img_path = panel_images[panel.id]
-            pd["image_src"] = _img_to_base64(img_path)
-            pd["thumb_src"] = _make_thumbnail(img_path)
-        elif panel.panel_type == "crop" and panel.source_panel in panel_images:
-            img_path = panel_images[panel.source_panel]
-            pd["image_src"] = _img_to_base64(img_path)
-            pd["thumb_src"] = _make_thumbnail(img_path)
-            # Calculate crop zoom
-            pd["crop_zoom_w"] = 180  # default zoom for close-up
-            pd["crop_zoom_h"] = 180
+            pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
+
+        elif panel.panel_type == "crop" and panel.id in panel_images:
+            img_path = panel_images[panel.id]
+            source_path = panel_images.get(panel.source_panel, "") if panel.source_panel else ""
+
+            # Check if this is a PIL crop (own file) or CSS fallback (same file as source)
+            if img_path != source_path:
+                # PIL crop — has its own pre-cropped image file
+                pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
+                pd["is_pil_crop"] = True
+                # No CSS zoom needed — image is already cropped
+                pd["crop_position"] = None
+            else:
+                # CSS fallback — use source image with CSS object-position zoom
+                pd["image_src"], pd["thumb_src"] = _get_cached_image(img_path)
+                # Use per-panel crop_zoom instead of hardcoded 180%
+                pd["crop_zoom"] = panel.crop_zoom
 
         panels_data.append(pd)
 
